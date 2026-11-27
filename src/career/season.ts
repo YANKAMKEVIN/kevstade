@@ -270,13 +270,15 @@ export function endSeason(st: CareerState): SeasonReport {
       if (d > 0) t.slice(0, PROMOTED).forEach((r) => moves.push([r.clubId, d - 1]));
       if (d < 3) t.slice(-RELEGATED).forEach((r) => moves.push([r.clubId, d + 1]));
     }
-    for (const [id, d] of moves) st.clubs[id]!.division = d;
+    // Réputation : +6 pour une montée, -6 pour une descente (comparaison avec l'ancienne division).
+    for (const [id, d] of moves) {
+      const c = st.clubs[id]!;
+      c.reputation = clamp(c.reputation + (d < c.division ? 6 : -6), 10, 99);
+      c.division = d;
+    }
     const promoted = me.division < myDiv;
     const relegated = me.division > myDiv;
     if (promoted) st.trophies.push({ season: st.season, comp: 'promotion', division: me.division, label: `Montée en ${DIVISION_NAMES[me.division]}` });
-    for (const c of Object.values(st.clubs)) {
-      if (c.division >= 0) c.reputation = clamp(c.reputation + (moves.some(([id]) => id === c.id) ? (c.division < 3 ? 6 : -6) : 0), 10, 99);
-    }
     if (promoted) me.reputation = clamp(me.reputation + 8, 10, 99);
 
     // Vieillissement, retraites, contrats.
