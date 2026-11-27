@@ -1,0 +1,210 @@
+import { GOAL_HALF, HALF_L, HALF_W, PITCH } from '../match/constants';
+import { TILT, sx, sy, type Camera } from './camera';
+import type { StadiumTheme } from './theme';
+
+/** Résolution du terrain pré-rendu (pixels par mètre). */
+const PX = 14;
+export const MARGIN_X = 8;
+export const MARGIN_Y = 5;
+
+/** Pré-rendu du terrain vu de dessus (herbe tondue, lignes, logo central). */
+export function buildPitch(theme: StadiumTheme): HTMLCanvasElement {
+  const W = (PITCH.length + MARGIN_X * 2) * PX;
+  const H = (PITCH.width + MARGIN_Y * 2) * PX;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  const X = (x: number): number => (x + HALF_L + MARGIN_X) * PX;
+  const Y = (y: number): number => (y + HALF_W + MARGIN_Y) * PX;
+
+  // Piste extérieure.
+  g.fillStyle = shade(theme.grassA, -0.35);
+  g.fillRect(0, 0, W, H);
+  // Bandes de tonte.
+  const band = 6;
+  for (let i = 0, x = -HALF_L; x < HALF_L; x += band, i++) {
+    g.fillStyle = i % 2 ? theme.grassA : theme.grassB;
+    g.fillRect(X(x), Y(-HALF_W), band * PX + 1, PITCH.width * PX);
+  }
+  // Grain de l'herbe.
+  const rnd = mulberry(7);
+  for (let i = 0; i < 26000; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.03)';
+    g.fillRect(x, y, 1, 1 + rnd() * 2);
+  }
+  // Vignettage doux vers les bords du terrain.
+  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.62);
+  vg.addColorStop(0, 'rgba(255,255,255,0.05)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.22)');
+  g.fillStyle = vg;
+  g.fillRect(0, 0, W, H);
+
+  // Lignes.
+  g.strokeStyle = theme.line;
+  g.lineWidth = 0.22 * PX;
+  g.lineJoin = 'round';
+  g.strokeRect(X(-HALF_L), Y(-HALF_W), PITCH.length * PX, PITCH.width * PX);
+  g.beginPath();
+  g.moveTo(X(0), Y(-HALF_W));
+  g.lineTo(X(0), Y(HALF_W));
+  g.stroke();
+  g.beginPath();
+  g.arc(X(0), Y(0), PITCH.centerRadius * PX, 0, Math.PI * 2);
+  g.stroke();
+  dot(g, X(0), Y(0), 0.35 * PX, theme.line);
+  for (const d of [-1, 1]) {
+    const gx = d * HALF_L;
+    const bx = gx - d * PITCH.boxDepth;
+    g.strokeRect(Math.min(X(gx), X(bx)), Y(-PITCH.boxWidth / 2), PITCH.boxDepth * PX, PITCH.boxWidth * PX);
+    const sx6 = gx - d * 5;
+    g.strokeRect(Math.min(X(gx), X(sx6)), Y(-GOAL_HALF - 3), 5 * PX, (PITCH.goalWidth + 6) * PX);
+    dot(g, X(gx - d * 10), Y(0), 0.3 * PX, theme.line);
+    g.beginPath();
+    g.arc(X(gx - d * 10), Y(0), 7 * PX, d > 0 ? Math.PI * 0.62 : -Math.PI * 0.38, d > 0 ? Math.PI * 1.38 : Math.PI * 0.38);
+    g.stroke();
+    // Arcs de coin.
+    for (const e of [-1, 1]) {
+      g.beginPath();
+      g.arc(X(gx), Y(e * HALF_W), 1.2 * PX, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  // Emblème Éclair peint dans le rond central.
+  g.save();
+  g.translate(X(0), Y(0));
+  g.globalAlpha = 0.16;
+  g.fillStyle = '#ffffff';
+  bolt(g, 5.5 * PX);
+  g.restore();
+  return c;
+}
+
+export function drawPitch(ctx: CanvasRenderingContext2D, cam: Camera, img: HTMLCanvasElement): void {
+  const k = cam.s / PX;
+  ctx.save();
+  ctx.setTransform(k, 0, 0, k * TILT, sx(cam, -HALF_L - MARGIN_X), sy(cam, -HALF_W - MARGIN_Y));
+  ctx.drawImage(img, 0, 0);
+  ctx.restore();
+}
+
+/** Éclair stylisé centré sur l'origine. */
+export function bolt(g: CanvasRenderingContext2D, size: number): void {
+  const s = size / 10;
+  g.beginPath();
+  g.moveTo(2 * s, -10 * s);
+  g.lineTo(-5 * s, 1 * s);
+  g.lineTo(0, 1 * s);
+  g.lineTo(-2.5 * s, 10 * s);
+  g.lineTo(5.5 * s, -2 * s);
+  g.lineTo(0.5 * s, -2 * s);
+  g.closePath();
+  g.fill();
+}
+
+function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** Cadre et filets d'un but (dessinés en 3D simple). part : 'back' avant les joueurs, 'front' après. */
+export function drawGoal(ctx: CanvasRenderingContext2D, cam: Camera, dir: 1 | -1, part: 'back' | 'front'): void {
+  const gx = dir * HALF_L;
+  const bx = gx + dir * PITCH.goalDepth;
+  const h = PITCH.goalHeight;
+  const P = (x: number, y: number, z: number): [number, number] => [sx(cam, x), sy(cam, y, z)];
+  ctx.save();
+  ctx.lineCap = 'round';
+  if (part === 'back') {
+    // Ombre du but.
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    poly(ctx, [P(gx, -GOAL_HALF, 0), P(bx + dir * 1.2, -GOAL_HALF, 0), P(bx + dir * 1.2, GOAL_HALF, 0), P(gx, GOAL_HALF, 0)]);
+    ctx.fill();
+    // Filets : fond, côtés, toit.
+    ctx.fillStyle = 'rgba(240,244,255,0.10)';
+    poly(ctx, [P(bx, -GOAL_HALF, 0), P(bx, -GOAL_HALF, h * 0.85), P(bx, GOAL_HALF, h * 0.85), P(bx, GOAL_HALF, 0)]);
+    ctx.fill();
+    poly(ctx, [P(gx, -GOAL_HALF, h), P(bx, -GOAL_HALF, h * 0.85), P(bx, GOAL_HALF, h * 0.85), P(gx, GOAL_HALF, h)]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = Math.max(0.6, cam.s * 0.035);
+    ctx.beginPath();
+    for (let y = -GOAL_HALF; y <= GOAL_HALF + 0.01; y += 0.9) {
+      line(ctx, P(bx, y, 0), P(bx, y, h * 0.85));
+      line(ctx, P(gx, y, h), P(bx, y, h * 0.85));
+    }
+    for (let z = 0; z <= h * 0.85; z += 0.6) line(ctx, P(bx, -GOAL_HALF, z), P(bx, GOAL_HALF, z));
+    for (let x = 0; x <= PITCH.goalDepth; x += 0.75) {
+      const xx = gx + dir * x;
+      const zz = h - (x / PITCH.goalDepth) * h * 0.15;
+      line(ctx, P(xx, -GOAL_HALF, 0), P(xx, -GOAL_HALF, zz));
+      line(ctx, P(xx, -GOAL_HALF, zz), P(xx, GOAL_HALF, zz));
+    }
+    ctx.stroke();
+    // Poteau du fond et transversale.
+    post(ctx, cam, P(gx, -GOAL_HALF, 0), P(gx, -GOAL_HALF, h));
+    post(ctx, cam, P(gx, -GOAL_HALF, h), P(gx, GOAL_HALF, h));
+  } else {
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = Math.max(0.6, cam.s * 0.035);
+    ctx.beginPath();
+    for (let x = 0; x <= PITCH.goalDepth; x += 0.75) {
+      const xx = gx + dir * x;
+      const zz = h - (x / PITCH.goalDepth) * h * 0.15;
+      line(ctx, P(xx, GOAL_HALF, 0), P(xx, GOAL_HALF, zz));
+    }
+    line(ctx, P(gx, GOAL_HALF, h), P(bx, GOAL_HALF, h * 0.85));
+    ctx.stroke();
+    post(ctx, cam, P(gx, GOAL_HALF, 0), P(gx, GOAL_HALF, h));
+  }
+  ctx.restore();
+}
+
+function post(ctx: CanvasRenderingContext2D, cam: Camera, a: [number, number], b: [number, number]): void {
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = cam.s * 0.24;
+  ctx.beginPath();
+  line(ctx, [a[0] + 1, a[1] + 1], [b[0] + 1, b[1] + 1]);
+  ctx.stroke();
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = cam.s * 0.2;
+  ctx.beginPath();
+  line(ctx, a, b);
+  ctx.stroke();
+}
+
+function line(ctx: CanvasRenderingContext2D, a: [number, number], b: [number, number]): void {
+  ctx.moveTo(a[0], a[1]);
+  ctx.lineTo(b[0], b[1]);
+}
+
+function poly(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+export function mulberry(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Éclaircit (k > 0) ou assombrit (k < 0) une couleur hexadécimale. */
+export function shade(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number): number => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k));
+  const r = f((n >> 16) & 255);
+  const g = f((n >> 8) & 255);
+  const b = f(n & 255);
+  return `rgb(${r},${g},${b})`;
+}

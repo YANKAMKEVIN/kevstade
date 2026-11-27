@@ -1,0 +1,222 @@
+import type { CareerState } from '../career/types';
+
+/**
+ * Sauvegarde versionnée : chaque emplacement contient une enveloppe
+ * { v, sum, data } avec somme de contrôle ; une copie de secours est gardée
+ * et restaurée si l'enveloppe principale est corrompue.
+ */
+export const SAVE_VERSION = 2;
+export const SLOT_COUNT = 3;
+const PREFIX = 'kevstade.slot';
+const SETTINGS_KEY = 'kevstade.settings';
+
+export type MatchLength = 'court' | 'normal' | 'long';
+
+export interface Settings {
+  master: number;
+  music: number;
+  sfx: number;
+  matchLength: MatchLength;
+  /** Assistance de visée et de passe (débutants). */
+  assist: boolean;
+  vibration: boolean;
+  showFps: boolean;
+  /** Côté du joystick tactile. */
+  leftHanded: boolean;
+  quality: 'auto' | 'basse' | 'haute';
+}
+
+export interface SaveData {
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+  /** Temps de jeu cumulé (secondes). */
+  playTime: number;
+  career: CareerState;
+}
+
+export interface KV {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+  removeItem(k: string): void;
+}
+
+/** Stockage mémoire de repli (navigation privée, tests). */
+export function memoryStorage(): KV {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+  };
+}
+
+export function browserStorage(): KV {
+  try {
+    const ls = globalThis.localStorage;
+    const probe = '__kevstade_probe__';
+    ls.setItem(probe, '1');
+    ls.removeItem(probe);
+    return ls;
+  } catch {
+    return memoryStorage();
+  }
+}
+
+export function defaultSettings(): Settings {
+  return { master: 0.8, music: 0.5, sfx: 0.8, matchLength: 'normal', assist: true, vibration: true, showFps: false, leftHanded: false, quality: 'auto' };
+}
+
+/** Somme de contrôle FNV-1a de la chaîne JSON. */
+export function checksum(str: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+type Migration = (d: Record<string, unknown>) => Record<string, unknown>;
+
+/** Migrations successives : la clé est la version de départ. */
+export const MIGRATIONS: Record<number, Migration> = {
+  // v1 → v2 : ajout des statistiques Éclair et du drapeau « invaincu » dans l'historique.
+  1: (d) => {
+    const career = d.career as Record<string, unknown> & { totals: Record<string, number>; history: Record<string, unknown>[] };
+    career.totals = { eclairGoals: 0, ...career.totals };
+    career.history = (career.history ?? []).map((h) => ({ unbeaten: false, ...h }));
+    return { ...d, version: 2 };
+  },
+};
+
+export function migrate(raw: Record<string, unknown>): SaveData {
+  let d = raw;
+  let v = typeof d.version === 'number' ? d.version : 1;
+  if (v > SAVE_VERSION) throw new Error(`Sauvegarde d'une version plus récente (${v})`);
+  while (v < SAVE_VERSION) {
+    const m = MIGRATIONS[v];
+    if (!m) throw new Error(`Migration manquante depuis la version ${v}`);
+    d = m(d);
+    v = d.version as number;
+  }
+  validate(d);
+  return d as unknown as SaveData;
+}
+
+/** Vérifications minimales de cohérence avant d'accepter une sauvegarde. */
+export function validate(d: Record<string, unknown>): void {
+  const c = d.career as CareerState | undefined;
+  if (!c || typeof c !== 'object') throw new Error('Carrière absente');
+  if (!c.clubs || !c.players || !c.clubs[c.clubId]) throw new Error('Club du joueur introuvable');
+  if (!Array.isArray(c.fixtures) || !Array.isArray(c.calendar)) throw new Error('Calendrier corrompu');
+  for (const id of c.clubs[c.clubId]!.squad) if (!c.players[id]) throw new Error(`Joueur manquant : ${id}`);
+}
+
+const key = (slot: number): string => `${PREFIX}${slot}`;
+const bakKey = (slot: number): string => `${PREFIX}${slot}.bak`;
+
+export function encode(data: SaveData): string {
+  const json = JSON.stringify(data);
+  return JSON.stringify({ v: data.version, sum: checksum(json), data: json });
+}
+
+export function decode(text: string): SaveData {
+  const env = JSON.parse(text) as { v: number; sum: string; data: string };
+  if (typeof env.data !== 'string' || checksum(env.data) !== env.sum) throw new Error('Somme de contrôle invalide');
+  return migrate(JSON.parse(env.data) as Record<string, unknown>);
+}
+
+export class SaveStore {
+  constructor(private kv: KV) {}
+
+  write(slot: number, data: SaveData): boolean {
+    data.updatedAt = Date.now();
+    const text = encode(data);
+    try {
+      const prev = this.kv.getItem(key(slot));
+      if (prev) this.kv.setItem(bakKey(slot), prev);
+      this.kv.setItem(key(slot), text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Lit un emplacement ; bascule sur la copie de secours si besoin. */
+  read(slot: number): { data: SaveData | null; restored: boolean; error?: string } {
+    const main = this.kv.getItem(key(slot));
+    if (!main) return { data: null, restored: false };
+    try {
+      return { data: decode(main), restored: false };
+    } catch (e) {
+      const bak = this.kv.getItem(bakKey(slot));
+      if (bak) {
+        try {
+          const data = decode(bak);
+          this.kv.setItem(key(slot), bak);
+          return { data, restored: true };
+        } catch {
+          /* copie de secours aussi illisible */
+        }
+      }
+      return { data: null, restored: false, error: (e as Error).message };
+    }
+  }
+
+  remove(slot: number): void {
+    this.kv.removeItem(key(slot));
+    this.kv.removeItem(bakKey(slot));
+  }
+
+  summaries(): ({ slot: number; club: string; season: number; division: number; updatedAt: number; playTime: number } | null)[] {
+    const out = [];
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      const r = this.read(i);
+      if (!r.data) {
+        out.push(null);
+        continue;
+      }
+      const c = r.data.career;
+      const club = c.clubs[c.clubId]!;
+      out.push({ slot: i, club: club.name, season: c.season, division: club.division, updatedAt: r.data.updatedAt, playTime: r.data.playTime });
+    }
+    return out;
+  }
+
+  loadSettings(): Settings {
+    try {
+      const raw = this.kv.getItem(SETTINGS_KEY);
+      return raw ? { ...defaultSettings(), ...(JSON.parse(raw) as Partial<Settings>) } : defaultSettings();
+    } catch {
+      return defaultSettings();
+    }
+  }
+
+  saveSettings(s: Settings): void {
+    try {
+      this.kv.setItem(SETTINGS_KEY, JSON.stringify(s));
+    } catch {
+      /* stockage plein : les réglages restent en mémoire */
+    }
+  }
+
+  /** Export texte (copier-coller entre appareils). */
+  exportSlot(slot: number): string | null {
+    return this.kv.getItem(key(slot));
+  }
+
+  importSlot(slot: number, text: string): { ok: boolean; error?: string } {
+    try {
+      const data = decode(text.trim());
+      return { ok: this.write(slot, data) };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+}
+
+export function newSave(career: CareerState): SaveData {
+  const now = Date.now();
+  return { version: SAVE_VERSION, createdAt: now, updatedAt: now, playTime: 0, career };
+}
