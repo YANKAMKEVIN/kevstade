@@ -72,7 +72,7 @@ export function drawStand(ctx: CanvasRenderingContext2D, cam: Camera, theme: Sta
   const perRow = (rowDepth * TILT + rowRise * ZK) * cam.s;
   const bob = excite > 0 ? Math.abs(Math.sin(t * 14)) * excite * cam.s * 0.25 : 0;
   ctx.save();
-  ctx.setTransform(cam.s / PX, 0, 0, perRow / PX, sx(cam, -STAND_X), sy(cam, baseY) - ROWS * perRow - bob);
+  ctx.transform(cam.s / PX, 0, 0, perRow / PX, sx(cam, -STAND_X), sy(cam, baseY) - ROWS * perRow - bob);
   ctx.drawImage(crowd, 0, 0);
   ctx.restore();
   // Toit de la tribune.

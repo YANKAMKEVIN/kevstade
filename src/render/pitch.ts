@@ -85,7 +85,7 @@ export function buildPitch(theme: StadiumTheme): HTMLCanvasElement {
 export function drawPitch(ctx: CanvasRenderingContext2D, cam: Camera, img: HTMLCanvasElement): void {
   const k = cam.s / PX;
   ctx.save();
-  ctx.setTransform(k, 0, 0, k * TILT, sx(cam, -HALF_L - MARGIN_X), sy(cam, -HALF_W - MARGIN_Y));
+  ctx.transform(k, 0, 0, k * TILT, sx(cam, -HALF_L - MARGIN_X), sy(cam, -HALF_W - MARGIN_Y));
   ctx.drawImage(img, 0, 0);
   ctx.restore();
 }
