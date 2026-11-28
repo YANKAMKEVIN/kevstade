@@ -69,7 +69,7 @@ export function createMatch(home: TeamSetup, away: TeamSetup, config: MatchConfi
     goals: [],
     stats: [emptyStats(), emptyStats()],
     eclair: [0, 0],
-    kickoffSide: createRng(config.seed).chance(0.5) ? 0 : 1,
+    kickoffSide: firstKickoff(config.seed),
     controlled: config.humanSide === 1 ? 9 : 4,
     events: [],
     rngState: createRng(config.seed ^ 0x5bd1e995).state(),
@@ -82,6 +82,11 @@ export function createMatch(home: TeamSetup, away: TeamSetup, config: MatchConfi
   resetKickoff(s);
   s.events.push({ type: 'whistle', kind: 'start' });
   return s;
+}
+
+/** Camp qui donne le coup d'envoi du match (tirage au sort déterministe). */
+export function firstKickoff(seed: number): Side {
+  return createRng(seed).chance(0.5) ? 0 : 1;
 }
 
 /** Replace tout le monde pour un coup d'envoi. */
@@ -145,7 +150,9 @@ export function stepMatch(s: MatchState, input: PadInput | null, dt = PHYS.dt): 
       if (s.phaseTime > 1.5) {
         s.half = 2;
         s.clock = 0;
-        s.kickoffSide = other(s.kickoffSide);
+        // Seconde période : coup d'envoi pour le camp qui ne l'a pas donné en première,
+        // quels que soient les buts marqués entre-temps.
+        s.kickoffSide = other(firstKickoff(s.config.seed));
         resetKickoff(s);
         s.events.push({ type: 'whistle', kind: 'start' });
       }
@@ -166,7 +173,8 @@ export function stepMatch(s: MatchState, input: PadInput | null, dt = PHYS.dt): 
       think(s, pad, dt, false, input !== null);
       movePlayers(s, dt, false);
       updateBall(s, dt);
-      checkClock(s);
+      // Un but marqué à la dernière seconde garde sa célébration : le sifflet attend la reprise.
+      if (s.phase === 'play') checkClock(s);
       break;
   }
   s.prevInput = { ...pad };
