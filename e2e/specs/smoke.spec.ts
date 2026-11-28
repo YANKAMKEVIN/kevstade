@@ -41,8 +41,9 @@ test.describe('smoke', () => {
     await page.evaluate(() => localStorage.setItem('kevstade.slot0', 'abîmé'));
     await page.reload();
     await waitScreen(page, 'title');
-    // Le titre relit les emplacements : la copie de secours est restaurée en silence.
+    // Le titre relit les emplacements : la copie de secours est restaurée, et le bandeau le dit.
     await expect(tid(page, 'continue')).toBeVisible();
+    await expect(tid(page, 'save-notice')).toContainText('copie de secours');
     expect(await page.evaluate(() => localStorage.getItem('kevstade.slot0')?.startsWith('{'))).toBe(true);
     await tid(page, 'continue').click();
     await waitScreen(page, 'hub');
