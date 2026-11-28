@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 
 const OUT = 'e2e/out';
 mkdirSync(OUT, { recursive: true });
-const PORT = 4179;
+const PORT = Number(process.env.E2E_PORT ?? 4179);
 const BASE = process.env.BASE_URL ?? `http://localhost:${PORT}/`;
 let server = null;
 
@@ -21,7 +21,8 @@ function fail(msg) {
 
 async function startServer() {
   if (process.env.BASE_URL) return;
-  server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+  // Lancé directement avec node (et non via npx) pour que kill() arrête bien le serveur.
+  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
   for (let i = 0; i < 60; i++) {
     try {
       if ((await fetch(BASE)).ok) return;

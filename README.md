@@ -40,8 +40,18 @@ src/game      application et déroulé des matchs
 ## Qualité
 ```
 npm ci
-npm run ci     # types + lint + tests + build + parcours navigateur
+npm run ci     # types + lint + tests + build + tests navigateur + parcours du bot
 ```
-- **77 tests** Vitest, dont un parcours simulé de deux saisons complètes avec le vrai moteur de match.
-- **Parcours navigateur** (`e2e/playthrough.mjs`, Playwright) : le bot crée une carrière, parcourt les onglets, recrute, joue des matchs en direct, simule le reste de la saison, vérifie la reprise après rechargement, puis teste le tactile sur iPhone en paysage.
-- La CI GitHub bloque le déploiement Pages si une étape échoue.
+- **220 tests** Vitest (14 fichiers) :
+  - moteur de match : physique du ballon (gravité, frottements, rebonds, poteaux, filets), règles (buts, c.s.c., périodes, but en or, tirs au but), IA et gardiens, déterminisme ;
+  - carrière : une saison entière simulée en headless avec vérification du monde après chaque rendez-vous, mercato, progression, calendrier, finances, succès, deux saisons jouées avec le vrai moteur ;
+  - sauvegarde : version, migrations, somme de contrôle, copie de secours, JSON corrompu, stockage indisponible, réglages abîmés.
+- **Tests navigateur Playwright** (`e2e/specs`, `npm run e2e:specs`) : smoke (titre, sauvegarde corrompue, secours, stockage bloqué), traversée de tous les écrans, match en direct avec pause et pause automatique quand l’onglet est caché, téléphone en paysage (tactile, ratio de pixels plafonné à 2).
+- **Parcours du bot** (`e2e/playthrough.mjs`, `npm run e2e:bot`) : le bot crée une carrière, recrute, joue des matchs en direct, simule le reste de la saison, vérifie la reprise après rechargement, puis teste le tactile sur iPhone.
+- Variables utiles en local : `PW_CHROMIUM` (Chromium déjà installé), `PW_PORT` et `E2E_PORT` (ports des serveurs de test).
+- La CI GitHub bloque la fusion et le déploiement Pages si une étape échoue.
+
+## Perf mobile
+- Ratio de pixels plafonné (1 / 2 / 2,5 selon la qualité, 2 en automatique) et baisse automatique si la fréquence d’images chute.
+- Onglet caché : match en pause, sauvegarde, contexte audio suspendu.
+- Boucle de match sans allocation par image : particules compactées en place, tri en profondeur et traînée du ballon recyclés, HUD mis à jour seulement quand il change, couleurs ombrées mises en cache.
