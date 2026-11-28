@@ -260,7 +260,11 @@ describe('règles : invariants sur des matchs complets', () => {
     const s = newMatch({ seed: 9 });
     for (let i = 0; i < 4000 && s.phase !== 'fulltime'; i++) {
       stepMatch(s, null);
-      if (i % 200 === 0) for (const p of s.players) expect(p.energy).toBeGreaterThanOrEqual(0), expect(p.energy).toBeLessThanOrEqual(1);
+      if (i % 200) continue;
+      for (const p of s.players) {
+        expect(p.energy).toBeGreaterThanOrEqual(0);
+        expect(p.energy).toBeLessThanOrEqual(1);
+      }
     }
     expect(s.players.filter((p) => p.setup.role === 'GK')).toHaveLength(2);
   });
