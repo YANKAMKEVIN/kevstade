@@ -12,14 +12,25 @@ export interface Rng {
   state(): number;
 }
 
+/** Tirage mulberry32 à partir d'un état déjà avancé (fonction pure, sans allocation). */
+export function rngValue(state: number): number {
+  let t = state;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/**
+ * Avance d'un cran un état stocké, exactement comme `createRng(state).next()` suivi de `.state()`,
+ * mais sans créer de générateur : utilisé à chaque image par le moteur de match.
+ */
+export const rngAdvance = (state: number): number => ((state >>> 0 || 0x9e3779b9) + 0x6d2b79f5) >>> 0;
+
 export function createRng(seed: number): Rng {
   let s = seed >>> 0 || 0x9e3779b9;
   const next = (): number => {
     s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return rngValue(s);
   };
   return {
     next,

@@ -4,15 +4,22 @@ import { NATIONAL_CLUBS, DIVISION_NAMES } from '../../career/names';
 import { addNews } from '../../career/news';
 import { slug } from '../../career/world';
 import type { App } from '../../game/app';
-import { newSave, SLOT_COUNT, type MatchLength } from '../../save/save';
+import { newSave, SLOT_COUNT, type MatchLength, type SlotSummary } from '../../save/save';
 import { artBg } from '../art';
 import { crestSvg } from '../crest';
 import { esc, fmtTime, toast } from '../dom';
 
+/** Dernière carrière jouée (résumés servis par le cache du SaveStore, pas de relecture). */
+function lastPlayed(app: App): SlotSummary | undefined {
+  let last: SlotSummary | undefined;
+  for (const s of app.store.summaries()) if (s && (!last || s.updatedAt > last.updatedAt)) last = s;
+  return last;
+}
+
 export function showTitle(app: App): void {
-  const sums = app.store.summaries();
-  const last = sums.filter((s) => s).sort((a, b) => b!.updatedAt - a!.updatedAt)[0];
-  app.show('title', () => `
+  app.show('title', () => {
+    const last = lastPlayed(app);
+    return `
     <section class="screen title" style="${artBg('titre', 0.25)}">
       <div class="title__logo">
         <div class="kicker">FOOTBALL ARCADE · 5 CONTRE 5</div>
@@ -29,13 +36,15 @@ export function showTitle(app: App): void {
         </div>
       </div>
       <div class="title__foot">Clubs, joueurs et compétitions fictifs · v1.0</div>
-    </section>`);
+    </section>`;
+  });
   app.sound.startMusic();
 }
 
 export function showSlots(app: App): void {
-  const sums = app.store.summaries();
-  app.show('slots', () => `
+  app.show('slots', () => {
+    const sums = app.store.summaries();
+    return `
     <section class="screen" style="${artBg('vestiaire', 0.6)}">
       <div class="row"><button class="btn btn--ghost btn--small" data-act="title">← RETOUR</button></div>
       <h1 class="h1" style="margin:18px 0">EMPLACEMENTS DE CARRIÈRE</h1>
@@ -48,7 +57,8 @@ export function showSlots(app: App): void {
             <button class="btn btn--ghost btn--small" data-act="delete-slot" data-slot="${i}">EFFACER</button></div></div>`;
         }).join('')}
       </div>
-    </section>`);
+    </section>`;
+  });
 }
 
 const D4 = NATIONAL_CLUBS.slice(24);

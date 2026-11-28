@@ -199,12 +199,33 @@ export function mulberry(seed: number): () => number {
   };
 }
 
-/** Éclaircit (k > 0) ou assombrit (k < 0) une couleur hexadécimale. */
-export function shade(hex: string, k: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v: number): number => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k));
-  const r = f((n >> 16) & 255);
-  const g = f((n >> 8) & 255);
-  const b = f(n & 255);
-  return `rgb(${r},${g},${b})`;
+const shadeCache = new Map<number, Map<string, string>>();
+
+/** Lit une couleur « #rrggbb », « #rgb » ou « rgb(r,g,b) » ; null si illisible. */
+export function parseColor(c: string): [number, number, number] | null {
+  const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(c);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  let h = c.startsWith('#') ? c.slice(1) : c;
+  if (h.length === 3) h = h.replace(/./g, (x) => x + x);
+  if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/**
+ * Éclaircit (k > 0) ou assombrit (k < 0) une couleur. Accepte aussi une couleur déjà
+ * passée par shade() (format rgb()), et met le résultat en cache : appelée à chaque image
+ * pour chaque joueur, elle n'alloue plus de chaîne une fois le cache chaud.
+ */
+export function shade(color: string, k: number): string {
+  let byK = shadeCache.get(k);
+  if (!byK) shadeCache.set(k, (byK = new Map()));
+  const hit = byK.get(color);
+  if (hit) return hit;
+  const rgb = parseColor(color) ?? [128, 128, 128];
+  const f = (v: number): number => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))));
+  const out = `rgb(${f(rgb[0])},${f(rgb[1])},${f(rgb[2])})`;
+  if (byK.size > 256) byK.clear();
+  byK.set(color, out);
+  return out;
 }

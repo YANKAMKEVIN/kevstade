@@ -1,4 +1,9 @@
+import { hypot } from '../core/vec';
 import type { PadInput } from '../match/types';
+
+/** Fusionne clavier, manette et commandes tactiles en une seule entrée de match. */
+const SCROLL_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const NO_PRESSES: readonly string[] = Object.freeze([]);
 
 /** Fusionne clavier, manette et commandes tactiles en une seule entrée de match. */
 export class InputHub {
@@ -7,6 +12,11 @@ export class InputHub {
   /** Appuis ponctuels (menus, pause) consommés par l'interface. */
   private pressed: string[] = [];
   lastDevice: 'clavier' | 'manette' | 'tactile' = 'clavier';
+  /** Entrée fusionnée, réécrite à chaque lecture (aucune allocation par image). */
+  private out: PadInput = { mx: 0, my: 0, shoot: false, pass: false, lob: false, sprint: false };
+  private pad: PadInput = { mx: 0, my: 0, shoot: false, pass: false, lob: false, sprint: false };
+  /** Source des manettes (remplaçable dans les tests). */
+  getPads: () => ArrayLike<Gamepad | null> = defaultPads;
 
   constructor(target: Window = window) {
     target.addEventListener('keydown', (e) => {
@@ -14,45 +24,47 @@ export class InputHub {
       this.keys.add(e.code);
       this.pressed.push(e.code);
       this.lastDevice = 'clavier';
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && document.body.dataset.screen === 'match') e.preventDefault();
+      if (SCROLL_KEYS.has(e.code) && document.body.dataset.screen === 'match') e.preventDefault();
     });
     target.addEventListener('keyup', (e) => this.keys.delete(e.code));
     target.addEventListener('blur', () => this.keys.clear());
   }
 
-  consumePressed(): string[] {
+  /** Appuis depuis le dernier appel (tableau vide partagé s'il n'y en a pas : rien n'est alloué). */
+  consumePressed(): readonly string[] {
+    if (this.pressed.length === 0) return NO_PRESSES;
     const p = this.pressed;
     this.pressed = [];
     return p;
   }
 
-  private k(...codes: string[]): boolean {
-    return codes.some((c) => this.keys.has(c));
-  }
-
+  /**
+   * Entrée fusionnée de l'image. L'objet renvoyé est réutilisé à la lecture suivante :
+   * le copier pour le garder (le moteur ne garde que des copies champ par champ).
+   */
   read(): PadInput {
+    const k = this.keys;
     let mx = 0;
     let my = 0;
-    if (this.k('ArrowLeft', 'KeyA', 'KeyQ')) mx -= 1;
-    if (this.k('ArrowRight', 'KeyD')) mx += 1;
-    if (this.k('ArrowUp', 'KeyW', 'KeyZ')) my -= 1;
-    if (this.k('ArrowDown', 'KeyS')) my += 1;
-    const out: PadInput = {
-      mx,
-      my,
-      shoot: this.k('KeyK', 'Enter', 'NumpadEnter'),
-      pass: this.k('KeyJ', 'Space'),
-      lob: this.k('KeyL'),
-      sprint: this.k('ShiftLeft', 'ShiftRight'),
-    };
-    const pad = readGamepad();
+    if (k.has('ArrowLeft') || k.has('KeyA') || k.has('KeyQ')) mx -= 1;
+    if (k.has('ArrowRight') || k.has('KeyD')) mx += 1;
+    if (k.has('ArrowUp') || k.has('KeyW') || k.has('KeyZ')) my -= 1;
+    if (k.has('ArrowDown') || k.has('KeyS')) my += 1;
+    const out = this.out;
+    out.mx = mx;
+    out.my = my;
+    out.shoot = k.has('KeyK') || k.has('Enter') || k.has('NumpadEnter');
+    out.pass = k.has('KeyJ') || k.has('Space');
+    out.lob = k.has('KeyL');
+    out.sprint = k.has('ShiftLeft') || k.has('ShiftRight');
+    const pad = readGamepadInto(this.pad, this.getPads());
     if (pad) {
-      if (Math.hypot(pad.mx, pad.my) > 0.2 || pad.shoot || pad.pass || pad.lob) this.lastDevice = 'manette';
+      if (hypot(pad.mx, pad.my) > 0.2 || pad.shoot || pad.pass || pad.lob) this.lastDevice = 'manette';
       merge(out, pad);
     }
-    if (Math.hypot(this.touch.mx, this.touch.my) > 0 || this.touch.shoot || this.touch.pass || this.touch.lob) this.lastDevice = 'tactile';
+    if (hypot(this.touch.mx, this.touch.my) > 0 || this.touch.shoot || this.touch.pass || this.touch.lob) this.lastDevice = 'tactile';
     merge(out, this.touch);
-    const m = Math.hypot(out.mx, out.my);
+    const m = hypot(out.mx, out.my);
     if (m > 1) {
       out.mx /= m;
       out.my /= m;
@@ -62,12 +74,23 @@ export class InputHub {
 
   reset(): void {
     this.keys.clear();
-    this.touch = { mx: 0, my: 0, shoot: false, pass: false, lob: false, sprint: false };
+    const t = this.touch;
+    t.mx = 0;
+    t.my = 0;
+    t.shoot = false;
+    t.pass = false;
+    t.lob = false;
+    t.sprint = false;
   }
 }
 
-function merge(a: PadInput, b: PadInput): void {
-  if (Math.hypot(b.mx, b.my) > Math.hypot(a.mx, a.my)) {
+const EMPTY_PADS: ArrayLike<Gamepad | null> = Object.freeze([]);
+function defaultPads(): ArrayLike<Gamepad | null> {
+  return typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : EMPTY_PADS;
+}
+
+export function merge(a: PadInput, b: PadInput): void {
+  if (hypot(b.mx, b.my) > hypot(a.mx, a.my)) {
     a.mx = b.mx;
     a.my = b.my;
   }
@@ -77,23 +100,35 @@ function merge(a: PadInput, b: PadInput): void {
   a.sprint ||= b.sprint;
 }
 
+const axis = (g: Gamepad, i: number): number => {
+  const v = g.axes[i] ?? 0;
+  return Math.abs(v) < 0.18 ? 0 : v;
+};
+const button = (g: Gamepad, i: number): boolean => !!g.buttons[i]?.pressed;
+
 /** Lecture de la première manette connectée (A passe, B/X tir, Y lob, gâchettes sprint). */
 export function readGamepad(): PadInput | null {
-  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const g of pads) {
+  return readGamepadInto({ mx: 0, my: 0, shoot: false, pass: false, lob: false, sprint: false }, defaultPads());
+}
+
+/** Variante sans allocation : écrit la première manette connectée dans `out`, ou renvoie null. */
+export function readGamepadInto(out: PadInput, pads: ArrayLike<Gamepad | null>): PadInput | null {
+  for (let i = 0; i < pads.length; i++) {
+    const g = pads[i];
     if (!g) continue;
-    const ax = (i: number): number => {
-      const v = g.axes[i] ?? 0;
-      return Math.abs(v) < 0.18 ? 0 : v;
-    };
-    const b = (i: number): boolean => !!g.buttons[i]?.pressed;
-    let mx = ax(0);
-    let my = ax(1);
-    if (b(14)) mx = -1;
-    if (b(15)) mx = 1;
-    if (b(12)) my = -1;
-    if (b(13)) my = 1;
-    return { mx, my, pass: b(0), shoot: b(1) || b(2), lob: b(3), sprint: b(5) || b(7) || b(4) || b(6) };
+    let mx = axis(g, 0);
+    let my = axis(g, 1);
+    if (button(g, 14)) mx = -1;
+    if (button(g, 15)) mx = 1;
+    if (button(g, 12)) my = -1;
+    if (button(g, 13)) my = 1;
+    out.mx = mx;
+    out.my = my;
+    out.pass = button(g, 0);
+    out.shoot = button(g, 1) || button(g, 2);
+    out.lob = button(g, 3);
+    out.sprint = button(g, 5) || button(g, 7) || button(g, 4) || button(g, 6);
+    return out;
   }
   return null;
 }

@@ -1,10 +1,10 @@
 import { HALF_L, HALF_W } from '../match/constants';
-import type { MatchEvent, MatchState } from '../match/types';
+import type { MatchEvent, MatchPlayer, MatchState } from '../match/types';
 import { createCamera, fitCamera, followCamera, sx, sy, type Camera } from './camera';
 import { drawBall, drawBallShadow } from './ball';
-import { Fx } from './fx';
+import { Fx, type TrailPoint } from './fx';
 import { buildPitch, drawGoal, drawPitch } from './pitch';
-import { drawPlayer } from './sprites';
+import { drawPlayer, type Look } from './sprites';
 import { buildCrowd, drawAtmosphere, drawBoards, drawSky, drawStand } from './stadium';
 import type { StadiumTheme } from './theme';
 
@@ -26,6 +26,8 @@ export class MatchRenderer {
   private time = 0;
   private excite = 0;
   private dpr = 1;
+  private readonly order: MatchPlayer[] = [];
+  private readonly look: Look = { kit: { primary: '#fff', secondary: '#000', pattern: 'uni' }, keeperKit: '#fff', controlled: false, ring: '#ffd400', time: 0 };
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -103,10 +105,9 @@ export class MatchRenderer {
     // Caméra : suit le ballon avec un peu d'avance.
     followCamera(cam, b.pos.x + b.vel.x * 0.25, b.pos.y * 0.85 + b.vel.y * 0.1, dt);
     this.roll += (Math.hypot(b.vel.x, b.vel.y) * dt) / 0.7;
-    this.fx.trail.push({ x: b.pos.x, y: b.pos.y, z: b.z, eclair: b.eclair });
     const fast = Math.hypot(b.vel.x, b.vel.y) > 20 && b.ownerId < 0;
     const maxTrail = b.eclair ? 14 : fast ? 7 : 0;
-    while (this.fx.trail.length > maxTrail) this.fx.trail.shift();
+    pushTrail(this.fx.trail, maxTrail, b.pos.x, b.pos.y, b.z, b.eclair);
     this.fx.update(dt);
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -122,15 +123,26 @@ export class MatchRenderer {
     drawGoal(ctx, cam, 1, 'back');
 
     drawBallShadow(ctx, cam, b);
-    const order = s.players.slice().sort((p, q) => p.pos.y - q.pos.y);
+    // Tri en profondeur dans un tableau réutilisé (pas de copie ni d'objet par image).
+    const order = this.order;
+    if (order.length !== s.players.length) {
+      order.length = 0;
+      for (const p of s.players) order.push(p);
+    } else for (let i = 0; i < order.length; i++) order[i] = s.players[i]!;
+    order.sort(byDepth);
     let ballDrawn = false;
+    const look = this.look;
+    look.time = this.time;
     for (const p of order) {
       if (!ballDrawn && b.pos.y < p.pos.y) {
         drawBall(ctx, cam, b, this.roll, this.fx.trail);
         ballDrawn = true;
       }
       const team = s.teams[p.side];
-      drawPlayer(ctx, cam, p, { kit: team.kit, keeperKit: team.keeperKit, controlled: controlled === p.idx, ring: '#ffd400', time: this.time });
+      look.kit = team.kit;
+      look.keeperKit = team.keeperKit;
+      look.controlled = controlled === p.idx;
+      drawPlayer(ctx, cam, p, look);
     }
     if (!ballDrawn) drawBall(ctx, cam, b, this.roll, this.fx.trail);
     drawGoal(ctx, cam, -1, 'front');
@@ -157,20 +169,40 @@ export class MatchRenderer {
     ctx.moveTo(x0 + w / 2, y0);
     ctx.lineTo(x0 + w / 2, y0 + h);
     ctx.stroke();
-    const X = (x: number): number => x0 + ((x + HALF_L) / (HALF_L * 2)) * w;
-    const Y = (y: number): number => y0 + ((y + HALF_W) / (HALF_W * 2)) * h;
+    const kx = w / (HALF_L * 2);
+    const ky = h / (HALF_W * 2);
     for (const p of s.players) {
       ctx.fillStyle = p.idx === controlled ? '#ffd400' : s.teams[p.side].kit.primary;
       ctx.beginPath();
-      ctx.arc(X(p.pos.x), Y(p.pos.y), p.idx === controlled ? 3.2 : 2.4, 0, Math.PI * 2);
+      ctx.arc(x0 + (p.pos.x + HALF_L) * kx, y0 + (p.pos.y + HALF_W) * ky, p.idx === controlled ? 3.2 : 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(X(s.ball.pos.x) - 1.5, Y(s.ball.pos.y) - 1.5, 3, 3);
+    ctx.fillRect(x0 + (s.ball.pos.x + HALF_L) * kx - 1.5, y0 + (s.ball.pos.y + HALF_W) * ky - 1.5, 3, 3);
   }
 
   /** Coordonnées écran d'un point du terrain (utile pour le DOM et les tests). */
   project(x: number, y: number, z = 0): { x: number; y: number } {
     return { x: sx(this.cam, x), y: sy(this.cam, y, z) };
   }
+}
+
+const byDepth = (p: MatchPlayer, q: MatchPlayer): number => p.pos.y - q.pos.y;
+
+/**
+ * Ajoute un point à la traînée du ballon en recyclant le plus ancien quand elle est pleine :
+ * aucune allocation en régime établi. Une longueur maximale nulle vide la traînée.
+ */
+export function pushTrail(trail: TrailPoint[], max: number, x: number, y: number, z: number, eclair: boolean): void {
+  if (max <= 0) {
+    trail.length = 0;
+    return;
+  }
+  const pt = trail.length >= max ? trail.shift()! : { x: 0, y: 0, z: 0, eclair: false };
+  pt.x = x;
+  pt.y = y;
+  pt.z = z;
+  pt.eclair = eclair;
+  trail.push(pt);
+  while (trail.length > max) trail.shift();
 }

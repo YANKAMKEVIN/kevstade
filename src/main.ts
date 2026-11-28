@@ -68,6 +68,7 @@ app.on('hub-quit', () => {
 window.addEventListener('pointerdown', () => app.sound.unlock(), { once: true });
 window.addEventListener('keydown', () => app.sound.unlock(), { once: true });
 document.addEventListener('visibilitychange', () => {
+  app.sound.setHidden(document.hidden);
   if (document.hidden) {
     runner?.setPaused(true);
     if (app.save) app.persist();
@@ -86,7 +87,7 @@ declare global {
 window.__kevstade = {
   screen: () => document.body.dataset.screen,
   career: () => app.save?.career ?? null,
-  match: () => (runner ? { phase: runner.state.phase, score: runner.state.score, half: runner.state.half, clock: runner.state.clock, controlled: runner.state.controlled } : null),
+  match: () => (runner ? { phase: runner.state.phase, score: runner.state.score, half: runner.state.half, clock: runner.state.clock, controlled: runner.state.controlled, paused: runner.isPaused } : null),
   setAuto: (on: boolean, speed = 1) => {
     if (runner) {
       runner.auto = on;
@@ -98,4 +99,5 @@ window.__kevstade = {
   simulateEvent: () => simulateNext(app),
   seasonEnd: () => showSeasonEnd(app),
   storageKeys: () => Object.keys(localStorage),
+  summaryLoads: () => app.store.summaryLoads,
 };

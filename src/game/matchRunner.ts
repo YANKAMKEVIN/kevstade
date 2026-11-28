@@ -90,11 +90,18 @@ export class MatchRunner {
     this.app.sound.whistle();
     this.banner(this.opts.label, 'COUP D\'ENVOI', 1600);
     this.last = performance.now();
-    this.raf = requestAnimationFrame((t) => this.frame(t));
+    this.raf = requestAnimationFrame(this.tick);
   }
+
+  /** Boucle liée une seule fois : pas de nouvelle fermeture à chaque image. */
+  private readonly tick = (t: number): void => this.frame(t);
 
   private onResize(): void {
     this.renderer.resize();
+  }
+
+  get isPaused(): boolean {
+    return this.paused;
   }
 
   setPaused(p: boolean): void {
@@ -144,7 +151,7 @@ export class MatchRunner {
       this.bannerTimer += dt;
       if (this.bannerTimer > 1.6 || this.timeScale > 1) this.finish();
     }
-    this.raf = requestAnimationFrame((tt) => this.frame(tt));
+    this.raf = requestAnimationFrame(this.tick);
   }
 
   private trackFps(dt: number): void {
@@ -218,18 +225,27 @@ export class MatchRunner {
   }
   private bannerTimeout = 0;
 
+  /** Dernières valeurs affichées : le DOM n'est touché que lorsqu'elles changent. */
+  private shown = { sa: -1, sb: -1, minute: -2, ga: -1, gb: -1 };
+
   private updateHud(): void {
     const s = this.state;
     const h = this.hud;
-    if (h.sa) h.sa.textContent = String(s.score[0]);
-    if (h.sb) h.sb.textContent = String(s.score[1]);
-    if (h.clock) h.clock.textContent = s.phase === 'halftime' ? 'MT' : `${matchMinute(s)}'`;
-    for (const [k, side] of [['ga', 0], ['gb', 1]] as const) {
-      const g = h[k];
-      if (!g) continue;
-      (g.firstElementChild as HTMLElement).style.width = `${Math.round(s.eclair[side] * 100)}%`;
-      g.classList.toggle('full', s.eclair[side] >= 1);
-    }
+    const sh = this.shown;
+    if (h.sa && sh.sa !== s.score[0]) h.sa.textContent = String((sh.sa = s.score[0]));
+    if (h.sb && sh.sb !== s.score[1]) h.sb.textContent = String((sh.sb = s.score[1]));
+    const minute = s.phase === 'halftime' ? -1 : matchMinute(s);
+    if (h.clock && sh.minute !== minute) h.clock.textContent = (sh.minute = minute) < 0 ? 'MT' : `${minute}'`;
+    this.gauge(h.ga, 0, 'ga');
+    this.gauge(h.gb, 1, 'gb');
+  }
+
+  private gauge(g: HTMLElement | undefined, side: 0 | 1, key: 'ga' | 'gb'): void {
+    const pct = Math.round(this.state.eclair[side] * 100);
+    if (!g || this.shown[key] === pct) return;
+    this.shown[key] = pct;
+    (g.firstElementChild as HTMLElement).style.width = `${pct}%`;
+    g.classList.toggle('full', pct >= 100);
   }
 
   private finish(): void {

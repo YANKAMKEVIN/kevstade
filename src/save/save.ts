@@ -67,6 +67,30 @@ export function defaultSettings(): Settings {
   return { master: 0.8, music: 0.5, sfx: 0.8, matchLength: 'normal', assist: true, vibration: true, showFps: false, leftHanded: false, quality: 'auto' };
 }
 
+/**
+ * Réglages relus depuis le stockage : chaque champ est vérifié (type, bornes, valeurs permises).
+ * Un volume « NaN » ferait planter WebAudio, une qualité inconnue fausserait le rendu.
+ */
+export function sanitizeSettings(raw: unknown): Settings {
+  const d = defaultSettings();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
+  const r = raw as Record<string, unknown>;
+  const vol = (v: unknown, def: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : def);
+  const bool = (v: unknown, def: boolean): boolean => (typeof v === 'boolean' ? v : def);
+  const pick = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
+  return {
+    master: vol(r.master, d.master),
+    music: vol(r.music, d.music),
+    sfx: vol(r.sfx, d.sfx),
+    matchLength: pick(r.matchLength, ['court', 'normal', 'long'] as const, d.matchLength),
+    assist: bool(r.assist, d.assist),
+    vibration: bool(r.vibration, d.vibration),
+    showFps: bool(r.showFps, d.showFps),
+    leftHanded: bool(r.leftHanded, d.leftHanded),
+    quality: pick(r.quality, ['auto', 'basse', 'haute'] as const, d.quality),
+  };
+}
+
 /** Somme de contrôle FNV-1a de la chaîne JSON. */
 export function checksum(str: string): string {
   let h = 0x811c9dc5;
@@ -121,40 +145,104 @@ export function encode(data: SaveData): string {
   return JSON.stringify({ v: data.version, sum: checksum(json), data: json });
 }
 
+type Envelope = { v: number; sum: string; data: string };
+
+function parseEnvelope(text: string): Envelope {
+  const env = JSON.parse(text) as Envelope | null;
+  if (!env || typeof env !== 'object' || typeof env.data !== 'string' || checksum(env.data) !== env.sum) throw new Error('Somme de contrôle invalide');
+  return env;
+}
+
+/** L'enveloppe est-elle intacte (JSON lisible et somme de contrôle juste) ? */
+export function isIntact(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    parseEnvelope(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function decode(text: string): SaveData {
-  const env = JSON.parse(text) as { v: number; sum: string; data: string };
-  if (typeof env.data !== 'string' || checksum(env.data) !== env.sum) throw new Error('Somme de contrôle invalide');
-  return migrate(JSON.parse(env.data) as Record<string, unknown>);
+  const data = JSON.parse(parseEnvelope(text).data) as unknown;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Sauvegarde illisible');
+  return migrate(data as Record<string, unknown>);
+}
+
+/** Résumé d'un emplacement affiché par l'écran titre et la liste des carrières. */
+export interface SlotSummary {
+  slot: number;
+  club: string;
+  season: number;
+  division: number;
+  updatedAt: number;
+  playTime: number;
+}
+
+function summaryOf(slot: number, data: SaveData): SlotSummary {
+  const c = data.career;
+  const club = c.clubs[c.clubId]!;
+  return { slot, club: club.name, season: c.season, division: club.division, updatedAt: data.updatedAt, playTime: data.playTime };
 }
 
 export class SaveStore {
+  /**
+   * Résumés des emplacements, mis en cache : les relire imposerait de décoder et vérifier
+   * chaque carrière (plusieurs centaines de Ko) à chaque affichage du titre. Le cache est
+   * tenu à jour par write / remove / importSlot / restauration, et vidé par invalidate()
+   * quand le stockage change ailleurs (autre onglet).
+   */
+  private summaryCache: (SlotSummary | null)[] | null = null;
+  /** Nombre de décodages d'emplacements faits pour les résumés (tests, mesure). */
+  summaryLoads = 0;
+
   constructor(private kv: KV) {}
+
+  /** Oublie les résumés en cache (stockage modifié hors de ce SaveStore). */
+  invalidate(): void {
+    this.summaryCache = null;
+  }
+
+  private setSummary(slot: number, s: SlotSummary | null): void {
+    if (this.summaryCache) this.summaryCache[slot] = s;
+  }
 
   write(slot: number, data: SaveData): boolean {
     data.updatedAt = Date.now();
     const text = encode(data);
     try {
+      // On ne remplace la copie de secours que par une sauvegarde intacte :
+      // une version principale abîmée ne doit jamais écraser un bon secours.
       const prev = this.kv.getItem(key(slot));
-      if (prev) this.kv.setItem(bakKey(slot), prev);
+      if (prev && isIntact(prev)) this.kv.setItem(bakKey(slot), prev);
       this.kv.setItem(key(slot), text);
+      this.setSummary(slot, summaryOf(slot, data));
       return true;
     } catch {
+      // État du stockage incertain (écriture partielle possible) : on relira.
+      this.invalidate();
       return false;
     }
   }
 
   /** Lit un emplacement ; bascule sur la copie de secours si besoin. */
   read(slot: number): { data: SaveData | null; restored: boolean; error?: string } {
-    const main = this.kv.getItem(key(slot));
+    const main = this.get(key(slot));
     if (!main) return { data: null, restored: false };
     try {
       return { data: decode(main), restored: false };
     } catch (e) {
-      const bak = this.kv.getItem(bakKey(slot));
+      const bak = this.get(bakKey(slot));
       if (bak) {
         try {
           const data = decode(bak);
-          this.kv.setItem(key(slot), bak);
+          try {
+            this.kv.setItem(key(slot), bak);
+          } catch {
+            /* stockage en lecture seule : on garde au moins la partie en mémoire */
+          }
+          this.setSummary(slot, summaryOf(slot, data));
           return { data, restored: true };
         } catch {
           /* copie de secours aussi illisible */
@@ -164,30 +252,45 @@ export class SaveStore {
     }
   }
 
-  remove(slot: number): void {
-    this.kv.removeItem(key(slot));
-    this.kv.removeItem(bakKey(slot));
+  /** Lecture qui ne lève jamais (stockage bloqué en cours de partie, quota, mode privé). */
+  private get(k: string): string | null {
+    try {
+      return this.kv.getItem(k);
+    } catch {
+      return null;
+    }
   }
 
-  summaries(): ({ slot: number; club: string; season: number; division: number; updatedAt: number; playTime: number } | null)[] {
-    const out = [];
-    for (let i = 0; i < SLOT_COUNT; i++) {
-      const r = this.read(i);
-      if (!r.data) {
-        out.push(null);
-        continue;
-      }
-      const c = r.data.career;
-      const club = c.clubs[c.clubId]!;
-      out.push({ slot: i, club: club.name, season: c.season, division: club.division, updatedAt: r.data.updatedAt, playTime: r.data.playTime });
+  remove(slot: number): void {
+    try {
+      this.kv.removeItem(key(slot));
+      this.kv.removeItem(bakKey(slot));
+      this.setSummary(slot, null);
+    } catch {
+      /* rien à effacer si le stockage est inaccessible ; on relira son état réel */
+      this.invalidate();
     }
-    return out;
+  }
+
+  /** Résumés des emplacements (null = vide ou illisible), lus une fois puis servis depuis le cache. */
+  summaries(): (SlotSummary | null)[] {
+    if (!this.summaryCache) {
+      const out: (SlotSummary | null)[] = [];
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        this.summaryLoads++;
+        const r = this.read(i);
+        out.push(r.data ? summaryOf(i, r.data) : null);
+      }
+      this.summaryCache = out;
+    }
+    // Copie superficielle : l'appelant peut trier ou filtrer sans abîmer le cache.
+    return this.summaryCache.map((s) => (s ? { ...s } : null));
   }
 
   loadSettings(): Settings {
     try {
       const raw = this.kv.getItem(SETTINGS_KEY);
-      return raw ? { ...defaultSettings(), ...(JSON.parse(raw) as Partial<Settings>) } : defaultSettings();
+      return raw ? sanitizeSettings(JSON.parse(raw)) : defaultSettings();
     } catch {
       return defaultSettings();
     }
@@ -203,7 +306,7 @@ export class SaveStore {
 
   /** Export texte (copier-coller entre appareils). */
   exportSlot(slot: number): string | null {
-    return this.kv.getItem(key(slot));
+    return this.get(key(slot));
   }
 
   importSlot(slot: number, text: string): { ok: boolean; error?: string } {

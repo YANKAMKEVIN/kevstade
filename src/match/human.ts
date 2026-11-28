@@ -1,4 +1,4 @@
-import { clamp, type V2 } from '../core/vec';
+import { clamp, hypot, type V2 } from '../core/vec';
 import { PHYS } from './constants';
 import { choosePassTarget, owner, passTo, shoot, startTackle } from './actions';
 import type { MatchPlayer, MatchState, PadInput } from './types';
@@ -9,17 +9,23 @@ import type { MatchPlayer, MatchState, PadInput } from './types';
  * Sans ballon : tir = tacle glissé, passe = changer de joueur (géré par autoSwitch).
  * Renvoie vrai si le joueur sprinte.
  */
+/** Direction du stick, réutilisée à chaque image (aucune allocation dans la boucle). */
+const dir: V2 = { x: 0, y: 0 };
+
 export function humanControl(s: MatchState, p: MatchPlayer, pad: PadInput, dt: number): boolean {
   const prev = s.prevInput;
-  const mag = Math.hypot(pad.mx, pad.my);
-  const dir: V2 = mag > 0.15 ? { x: pad.mx / Math.max(1, mag), y: pad.my / Math.max(1, mag) } : { x: 0, y: 0 };
+  const mag = hypot(pad.mx, pad.my);
+  dir.x = mag > 0.15 ? pad.mx / Math.max(1, mag) : 0;
+  dir.y = mag > 0.15 ? pad.my / Math.max(1, mag) : 0;
   const hasBall = owner(s)?.idx === p.idx;
 
   if (p.action === 'none' || p.action === 'kick') {
     const reach = 8;
-    p.target = { x: p.pos.x + dir.x * reach, y: p.pos.y + dir.y * reach };
+    p.target.x = p.pos.x + dir.x * reach;
+    p.target.y = p.pos.y + dir.y * reach;
   } else {
-    p.target = { x: p.pos.x, y: p.pos.y };
+    p.target.x = p.pos.x;
+    p.target.y = p.pos.y;
   }
 
   if (hasBall) {

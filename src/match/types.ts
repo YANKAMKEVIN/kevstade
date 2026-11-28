@@ -81,6 +81,8 @@ export interface MatchPlayer {
   runPhase: number;
   /** Position cible calculée par l'IA (pour le débogage et les tests). */
   target: V2;
+  /** Le joueur a demandé un sprint à cette image (décision de l'IA ou de l'humain). */
+  sprinting: boolean;
 }
 
 /** Entrée d'un joueur humain pour une image. */
@@ -156,6 +158,8 @@ export interface MatchState {
   /** Joueur contrôlé par l'humain. */
   controlled: number;
   events: MatchEvent[];
+  /** Second tampon d'événements (échangé avec `events` à chaque pas, pour ne rien allouer). */
+  eventsSpare?: MatchEvent[];
   rngState: number;
   tick: number;
   /** Tirs au but décisifs (si élimination directe et égalité). */
