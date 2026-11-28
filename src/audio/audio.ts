@@ -39,6 +39,12 @@ export class Sound {
     this.applyVolumes();
   }
 
+  /** Onglet caché : on suspend le contexte audio (batterie) ; on le reprend au retour. */
+  setHidden(hidden: boolean): void {
+    if (!this.ctx) return;
+    void (hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => undefined);
+  }
+
   setVolumes(master: number, music: number, sfx: number): void {
     this.vol = { master, music, sfx };
     this.applyVolumes();

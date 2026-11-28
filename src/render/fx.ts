@@ -15,12 +15,19 @@ export interface Particle {
   rot: number;
 }
 
+export interface TrailPoint {
+  x: number;
+  y: number;
+  z: number;
+  eclair: boolean;
+}
+
 /** Système de particules (gazon, étincelles Éclair, confettis de but). Taille plafonnée pour le mobile. */
 export class Fx {
   parts: Particle[] = [];
   flash = 0;
   flashColor = '#ffffff';
-  trail: { x: number; y: number; z: number; eclair: boolean }[] = [];
+  trail: TrailPoint[] = [];
   bolts: { x: number; y: number; life: number; seed: number }[] = [];
   max = 420;
 
@@ -76,10 +83,10 @@ export class Fx {
         p.vy *= 0.6;
       }
     }
-    this.parts = this.parts.filter((p) => p.life > 0);
+    compact(this.parts, (p) => p.life > 0);
     this.flash = Math.max(0, this.flash - dt * 2.5);
     for (const b of this.bolts) b.life -= dt;
-    this.bolts = this.bolts.filter((b) => b.life > 0);
+    compact(this.bolts, (b) => b.life > 0);
   }
 
   draw(ctx: CanvasRenderingContext2D, cam: Camera): void {
@@ -111,6 +118,16 @@ export class Fx {
     ctx.fillRect(0, 0, cam.w, cam.h);
     ctx.globalAlpha = 1;
   }
+}
+
+/** Retire en place les éléments qui ne passent pas le filtre (aucune allocation par image). */
+export function compact<T>(arr: T[], keep: (x: T) => boolean): void {
+  let n = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const x = arr[i]!;
+    if (keep(x)) arr[n++] = x;
+  }
+  arr.length = n;
 }
 
 /** Éclair zébré qui tombe du ciel sur un point du terrain. */
