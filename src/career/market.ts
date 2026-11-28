@@ -98,6 +98,9 @@ export function sellPlayer(st: CareerState, id: string, toClubId: string, fee: n
   const to = st.clubs[toClubId];
   if (!p || p.clubId !== st.clubId || !to) return { ok: false, reason: 'Offre caduque' };
   if (!canRemove(st)) return { ok: false, reason: `Il faut garder au moins ${MIN_SQUAD} joueurs` };
+  // L'offre a pu vieillir : le club acheteur doit encore avoir les fonds et une place.
+  if (to.budget < fee) return { ok: false, reason: `Offre caduque : ${to.name} n'a plus les fonds` };
+  if (to.squad.length >= MAX_SQUAD) return { ok: false, reason: `Offre caduque : l'effectif de ${to.name} est complet` };
   me.squad = me.squad.filter((x) => x !== id);
   me.lineup = me.lineup.filter((x) => x !== id);
   st.balance += fee;
@@ -145,11 +148,20 @@ export function generateOffers(st: CareerState, rng: Rng): void {
     if (!rng.chance(chance)) continue;
     const ovr = overall(p);
     const buyers = Object.values(st.clubs).filter(
-      (c) => c.id !== me.id && c.division >= 0 && c.budget > marketValue(p) * 0.8 && (DIVISION_LEVEL[c.division] ?? 0) <= ovr + 8,
+      (c) =>
+        c.id !== me.id &&
+        c.division >= 0 &&
+        c.budget > marketValue(p) * 0.8 &&
+        c.squad.length < MAX_SQUAD &&
+        (DIVISION_LEVEL[c.division] ?? 0) <= ovr + 8,
     );
     if (buyers.length === 0) continue;
     const buyer = rng.pick(buyers);
-    const fee = Math.round((marketValue(p) * rng.range(p.listed ? 0.75 : 1.1, p.listed ? 1.1 : 1.5)) / 1000) * 1000;
+    // Un club ne propose jamais plus que son budget (sinon il finirait dans le rouge).
+    const fee = Math.min(
+      Math.round((marketValue(p) * rng.range(p.listed ? 0.75 : 1.1, p.listed ? 1.1 : 1.5)) / 1000) * 1000,
+      Math.floor(buyer.budget / 1000) * 1000,
+    );
     if (st.news.some((n) => n.offer?.playerId === id && !n.read)) continue;
     addNews(st, `Offre pour ${fullName(p)}`, `${buyer.name} propose ${Math.round(fee / 1000)} k₵ pour ${fullName(p)}.`, 'offre', { playerId: id, fromClub: buyer.id, fee });
   }
