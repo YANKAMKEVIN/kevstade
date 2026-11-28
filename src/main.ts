@@ -99,4 +99,5 @@ window.__kevstade = {
   simulateEvent: () => simulateNext(app),
   seasonEnd: () => showSeasonEnd(app),
   storageKeys: () => Object.keys(localStorage),
+  summaryLoads: () => app.store.summaryLoads,
 };

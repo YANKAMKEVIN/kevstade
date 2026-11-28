@@ -170,8 +170,43 @@ export function decode(text: string): SaveData {
   return migrate(data as Record<string, unknown>);
 }
 
+/** Résumé d'un emplacement affiché par l'écran titre et la liste des carrières. */
+export interface SlotSummary {
+  slot: number;
+  club: string;
+  season: number;
+  division: number;
+  updatedAt: number;
+  playTime: number;
+}
+
+function summaryOf(slot: number, data: SaveData): SlotSummary {
+  const c = data.career;
+  const club = c.clubs[c.clubId]!;
+  return { slot, club: club.name, season: c.season, division: club.division, updatedAt: data.updatedAt, playTime: data.playTime };
+}
+
 export class SaveStore {
+  /**
+   * Résumés des emplacements, mis en cache : les relire imposerait de décoder et vérifier
+   * chaque carrière (plusieurs centaines de Ko) à chaque affichage du titre. Le cache est
+   * tenu à jour par write / remove / importSlot / restauration, et vidé par invalidate()
+   * quand le stockage change ailleurs (autre onglet).
+   */
+  private summaryCache: (SlotSummary | null)[] | null = null;
+  /** Nombre de décodages d'emplacements faits pour les résumés (tests, mesure). */
+  summaryLoads = 0;
+
   constructor(private kv: KV) {}
+
+  /** Oublie les résumés en cache (stockage modifié hors de ce SaveStore). */
+  invalidate(): void {
+    this.summaryCache = null;
+  }
+
+  private setSummary(slot: number, s: SlotSummary | null): void {
+    if (this.summaryCache) this.summaryCache[slot] = s;
+  }
 
   write(slot: number, data: SaveData): boolean {
     data.updatedAt = Date.now();
@@ -182,8 +217,11 @@ export class SaveStore {
       const prev = this.kv.getItem(key(slot));
       if (prev && isIntact(prev)) this.kv.setItem(bakKey(slot), prev);
       this.kv.setItem(key(slot), text);
+      this.setSummary(slot, summaryOf(slot, data));
       return true;
     } catch {
+      // État du stockage incertain (écriture partielle possible) : on relira.
+      this.invalidate();
       return false;
     }
   }
@@ -204,6 +242,7 @@ export class SaveStore {
           } catch {
             /* stockage en lecture seule : on garde au moins la partie en mémoire */
           }
+          this.setSummary(slot, summaryOf(slot, data));
           return { data, restored: true };
         } catch {
           /* copie de secours aussi illisible */
@@ -226,24 +265,26 @@ export class SaveStore {
     try {
       this.kv.removeItem(key(slot));
       this.kv.removeItem(bakKey(slot));
+      this.setSummary(slot, null);
     } catch {
-      /* rien à effacer si le stockage est inaccessible */
+      /* rien à effacer si le stockage est inaccessible ; on relira son état réel */
+      this.invalidate();
     }
   }
 
-  summaries(): ({ slot: number; club: string; season: number; division: number; updatedAt: number; playTime: number } | null)[] {
-    const out = [];
-    for (let i = 0; i < SLOT_COUNT; i++) {
-      const r = this.read(i);
-      if (!r.data) {
-        out.push(null);
-        continue;
+  /** Résumés des emplacements (null = vide ou illisible), lus une fois puis servis depuis le cache. */
+  summaries(): (SlotSummary | null)[] {
+    if (!this.summaryCache) {
+      const out: (SlotSummary | null)[] = [];
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        this.summaryLoads++;
+        const r = this.read(i);
+        out.push(r.data ? summaryOf(i, r.data) : null);
       }
-      const c = r.data.career;
-      const club = c.clubs[c.clubId]!;
-      out.push({ slot: i, club: club.name, season: c.season, division: club.division, updatedAt: r.data.updatedAt, playTime: r.data.playTime });
+      this.summaryCache = out;
     }
-    return out;
+    // Copie superficielle : l'appelant peut trier ou filtrer sans abîmer le cache.
+    return this.summaryCache.map((s) => (s ? { ...s } : null));
   }
 
   loadSettings(): Settings {

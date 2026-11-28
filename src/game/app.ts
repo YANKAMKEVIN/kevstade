@@ -49,6 +49,19 @@ export class App {
       if (!el) return;
       this.actions.get(el.dataset.change!)?.(el, ev);
     });
+    // Un autre onglet a modifié les sauvegardes : on oublie les résumés en cache et on
+    // redessine l'écran s'il les affiche. Une sauvegarde déclenche plusieurs événements
+    // (principale + secours) : un seul rafraîchissement, regroupé.
+    let pending = 0;
+    window.addEventListener('storage', (ev) => {
+      if (ev.key !== null && !ev.key.startsWith('kevstade.slot')) return;
+      this.store.invalidate();
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => {
+        const screen = document.body.dataset.screen;
+        if (screen === 'title' || screen === 'slots') this.refresh();
+      }, 60);
+    });
     root.addEventListener('input', (ev) => {
       const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-input]');
       if (!el) return;
