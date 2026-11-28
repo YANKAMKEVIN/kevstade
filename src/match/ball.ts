@@ -1,12 +1,18 @@
+import { hypot, type V2 } from '../core/vec';
 import { GOAL_HALF, HALF_L, HALF_W, PHYS, PITCH } from './constants';
 import type { MatchState, Side } from './types';
 
-export type BallOutcome = { kind: 'goal'; side: Side } | { kind: 'none' };
+export type BallOutcome = Readonly<{ kind: 'goal'; side: Side } | { kind: 'none' }>;
+
+// Résultats partagés (lecture seule par le typage) : stepBall est appelé à chaque image et ne doit rien allouer.
+const NONE: BallOutcome = { kind: 'none' };
+const GOAL_FOR: readonly [BallOutcome, BallOutcome] = [{ kind: 'goal', side: 0 }, { kind: 'goal', side: 1 }];
+const GOAL_LINES = [1, -1] as const;
 
 /** Fait avancer le ballon libre d'un pas : gravité, frottements, rebonds, poteaux et filets. */
 export function stepBall(s: MatchState, dt: number): BallOutcome {
   const b = s.ball;
-  if (b.ownerId >= 0) return { kind: 'none' };
+  if (b.ownerId >= 0) return NONE;
 
   // Effet (courbe) : la vitesse tourne légèrement tant que le ballon est en l'air ou rapide.
   if (Math.abs(b.spin) > 1e-3) {
@@ -38,7 +44,7 @@ export function stepBall(s: MatchState, dt: number): BallOutcome {
       const f = Math.pow(1 - PHYS.groundFriction, dt);
       b.vel.x *= f;
       b.vel.y *= f;
-      if (Math.hypot(b.vel.x, b.vel.y) < 0.15) {
+      if (hypot(b.vel.x, b.vel.y) < 0.15) {
         b.vel.x = 0;
         b.vel.y = 0;
       }
@@ -56,7 +62,7 @@ export function stepBall(s: MatchState, dt: number): BallOutcome {
   }
 
   // Lignes de but : but, poteau, transversale ou bande de fond.
-  for (const dir of [1, -1] as const) {
+  for (const dir of GOAL_LINES) {
     const lineX = dir * HALF_L;
     const beyond = dir > 0 ? b.pos.x > lineX - r : b.pos.x < lineX + r;
     if (!beyond) continue;
@@ -90,14 +96,14 @@ export function stepBall(s: MatchState, dt: number): BallOutcome {
       }
       if (dir > 0 ? b.pos.x > lineX + r : b.pos.x < lineX - r) {
         // Le camp qui attaque vers ce but marque.
-        return { kind: 'goal', side: dir > 0 ? 0 : 1 };
+        return GOAL_FOR[dir > 0 ? 0 : 1];
       }
       continue;
     }
     b.pos.x = lineX - dir * r;
     bounceWall(s, 'x');
   }
-  return { kind: 'none' };
+  return NONE;
 }
 
 function bounceWall(s: MatchState, axis: 'x' | 'y'): void {
@@ -111,22 +117,39 @@ function bounceWall(s: MatchState, axis: 'x' | 'y'): void {
 }
 
 /** Où et quand le ballon franchira-t-il la ligne x donnée (approximation sans frottement) ? */
-export function predictCross(s: MatchState, x: number): { y: number; z: number; t: number } | null {
+export function predictCross(s: MatchState, x: number): CrossPoint | null {
+  const out = { y: 0, z: 0, t: 0 };
+  return predictCrossInto(out, s, x) ? out : null;
+}
+
+export interface CrossPoint {
+  y: number;
+  z: number;
+  t: number;
+}
+
+/** Variante sans allocation de predictCross : remplit `out` et renvoie faux si le ballon ne franchira pas la ligne. */
+export function predictCrossInto(out: CrossPoint, s: MatchState, x: number): boolean {
   const b = s.ball;
-  if (Math.abs(b.vel.x) < 0.5) return null;
+  if (Math.abs(b.vel.x) < 0.5) return false;
   const t = (x - b.pos.x) / b.vel.x;
-  if (t < 0 || t > 3) return null;
-  const y = b.pos.y + b.vel.y * t;
-  const z = Math.max(0, b.z + b.vz * t - 0.5 * PHYS.gravity * t * t);
-  return { y, z, t };
+  if (t < 0 || t > 3) return false;
+  out.y = b.pos.y + b.vel.y * t;
+  out.z = Math.max(0, b.z + b.vz * t - 0.5 * PHYS.gravity * t * t);
+  out.t = t;
+  return true;
 }
 
 /** Position future approximative du ballon libre après t secondes (au sol). */
-export function ballAt(s: MatchState, t: number): { x: number; y: number } {
+export function ballAt(s: MatchState, t: number): V2 {
+  return ballAtInto({ x: 0, y: 0 }, s, t);
+}
+
+/** Variante sans allocation de ballAt. */
+export function ballAtInto(out: V2, s: MatchState, t: number): V2 {
   const b = s.ball;
   const k = (1 - Math.pow(1 - PHYS.groundFriction, t)) / -Math.log(1 - PHYS.groundFriction);
-  return {
-    x: Math.max(-HALF_L, Math.min(HALF_L, b.pos.x + b.vel.x * k)),
-    y: Math.max(-HALF_W, Math.min(HALF_W, b.pos.y + b.vel.y * k)),
-  };
+  out.x = Math.max(-HALF_L, Math.min(HALF_L, b.pos.x + b.vel.x * k));
+  out.y = Math.max(-HALF_W, Math.min(HALF_W, b.pos.y + b.vel.y * k));
+  return out;
 }

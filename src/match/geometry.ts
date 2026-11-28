@@ -4,8 +4,16 @@ import type { V2 } from '../core/vec';
 
 /** Le camp 0 attaque toujours vers +x, le camp 1 vers -x. */
 export const attackDir = (side: Side): 1 | -1 => (side === 0 ? 1 : -1);
-export const ownGoal = (side: Side): V2 => ({ x: -attackDir(side) * HALF_L, y: 0 });
-export const oppGoal = (side: Side): V2 => ({ x: attackDir(side) * HALF_L, y: 0 });
+/**
+ * Centres des buts, partagés : ces fonctions sont appelées plusieurs fois par image.
+ * En lecture seule par le typage (pas d'Object.freeze, qui ralentirait toutes les écritures
+ * de positions { x, y } dans V8).
+ */
+const GOAL_CENTERS: readonly [Readonly<V2>, Readonly<V2>] = [{ x: -HALF_L, y: 0 }, { x: HALF_L, y: 0 }];
+/** But défendu par le camp (objet partagé en lecture seule). */
+export const ownGoal = (side: Side): Readonly<V2> => GOAL_CENTERS[side === 0 ? 0 : 1];
+/** But attaqué par le camp (objet partagé en lecture seule). */
+export const oppGoal = (side: Side): Readonly<V2> => GOAL_CENTERS[side === 0 ? 1 : 0];
 export const other = (side: Side): Side => (side === 0 ? 1 : 0);
 
 /** Positions de base (x : -1 = notre but, +1 = but adverse ; y : -1..1). */

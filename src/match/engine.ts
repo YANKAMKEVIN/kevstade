@@ -1,5 +1,5 @@
 import { createRng } from '../core/rng';
-import { clamp, dist, norm } from '../core/vec';
+import { clamp, hypot, dist, normInto, type V2 } from '../core/vec';
 import { HALF_L, HALF_W, PHYS } from './constants';
 import { carryBall, owner, rand, resolveTackle, tryPickup } from './actions';
 import { aiThink } from './ai';
@@ -18,6 +18,9 @@ import {
   type TeamSetup,
   type TeamStats,
 } from './types';
+
+/** Direction de déplacement, réutilisée à chaque image. */
+const moveDir: V2 = { x: 0, y: 0 };
 
 const emptyStats = (): TeamStats => ({ shots: 0, onTarget: 0, passes: 0, tackles: 0, possessionTime: 0, saves: 0 });
 
@@ -43,6 +46,7 @@ export function createMatch(home: TeamSetup, away: TeamSetup, config: MatchConfi
         charging: false,
         runPhase: 0,
         target: { x: 0, y: 0 },
+        sprinting: false,
       });
     });
   });
@@ -73,6 +77,7 @@ export function createMatch(home: TeamSetup, away: TeamSetup, config: MatchConfi
     kickoffSide: firstKickoff(config.seed),
     controlled: config.humanSide === 1 ? 9 : 4,
     events: [],
+    eventsSpare: [],
     rngState: createRng(config.seed ^ 0x5bd1e995).state(),
     tick: 0,
     shootout: null,
@@ -123,7 +128,12 @@ export function resetKickoff(s: MatchState): void {
 
 /** Avance le match d'un pas fixe. Les événements de l'image sont dans s.events. */
 export function stepMatch(s: MatchState, input: PadInput | null, dt = PHYS.dt): void {
-  s.events = [];
+  // Double tampon : les événements de l'image précédente restent lisibles jusqu'à la suivante,
+  // et aucun tableau n'est créé par image.
+  const spare = s.eventsSpare ?? [];
+  spare.length = 0;
+  s.eventsSpare = s.events;
+  s.events = spare;
   s.tick++;
   s.phaseTime += dt;
   const pad = input ?? NO_INPUT;
@@ -165,7 +175,13 @@ export function stepMatch(s: MatchState, input: PadInput | null, dt = PHYS.dt): 
       if (s.phase === 'play') checkClock(s);
       break;
   }
-  s.prevInput = { ...pad };
+  const prev = s.prevInput;
+  prev.mx = pad.mx;
+  prev.my = pad.my;
+  prev.shoot = pad.shoot;
+  prev.pass = pad.pass;
+  prev.lob = pad.lob;
+  prev.sprint = pad.sprint;
 }
 
 /** humanActive : faux quand aucune entrée n'est fournie (l'IA joue alors aussi pour le camp humain). */
@@ -188,19 +204,21 @@ function think(s: MatchState, pad: PadInput, dt: number, frozen: boolean, humanA
       }
     }
     if (frozen && carrier?.idx !== p.idx) {
-      p.target = { x: p.pos.x, y: p.pos.y };
+      p.target.x = p.pos.x;
+      p.target.y = p.pos.y;
       continue;
     }
     if (frozen && carrier?.idx === p.idx && s.phaseTime < 0.9) {
       // Coup d'envoi : on attend le coup de sifflet.
-      p.target = { x: p.pos.x, y: p.pos.y };
+      p.target.x = p.pos.x;
+      p.target.y = p.pos.y;
       continue;
     }
     let sprint = false;
     if (p.setup.role === 'GK' && carrier?.idx !== p.idx) keeperThink(s, p);
     else if (humanActive && s.config.humanSide === p.side && s.controlled === p.idx) sprint = humanControl(s, p, pad, dt);
     else sprint = aiThink(s, p, dt).sprint;
-    (p as MatchPlayer & { sprinting?: boolean }).sprinting = sprint;
+    p.sprinting = sprint;
   }
   if (humanActive && s.config.humanSide !== null) autoSwitch(s, pad);
 }
@@ -240,7 +258,7 @@ function movePlayers(s: MatchState, dt: number, celebrate: boolean): void {
       p.vel.x *= f;
       p.vel.y *= f;
     } else {
-      const sprinting = (p as MatchPlayer & { sprinting?: boolean }).sprinting === true && p.energy > 0.05;
+      const sprinting = p.sprinting && p.energy > 0.05;
       let max = PHYS.baseRun * (0.72 + st.speed / 180) * half2 * (0.75 + p.energy * 0.25);
       if (p.setup.role === 'GK') max *= p.action === 'dive' ? 2.2 : 0.95;
       if (sprinting) max *= PHYS.sprintBonus;
@@ -249,12 +267,12 @@ function movePlayers(s: MatchState, dt: number, celebrate: boolean): void {
       if (celebrate) max *= 0.5;
       const dx = p.target.x - p.pos.x;
       const dy = p.target.y - p.pos.y;
-      const dd = Math.hypot(dx, dy);
+      const dd = hypot(dx, dy);
       const want = dd < 0.3 ? 0 : Math.min(max, dd * 3);
-      const dir = norm(dx, dy);
+      const dir = normInto(moveDir, dx, dy);
       const ax = dir.x * want - p.vel.x;
       const ay = dir.y * want - p.vel.y;
-      const am = Math.hypot(ax, ay);
+      const am = hypot(ax, ay);
       const step = PHYS.accel * dt * (p.action === 'dive' ? 2.5 : 1);
       if (am > step) {
         p.vel.x += (ax / am) * step;
@@ -268,7 +286,7 @@ function movePlayers(s: MatchState, dt: number, celebrate: boolean): void {
     }
     p.pos.x += p.vel.x * dt;
     p.pos.y += p.vel.y * dt;
-    const sp = Math.hypot(p.vel.x, p.vel.y);
+    const sp = hypot(p.vel.x, p.vel.y);
     if (sp > 0.6 && p.action !== 'tackle' && !(p.setup.role === 'GK' && p.action === 'dive')) {
       p.facing = Math.atan2(p.vel.y, p.vel.x);
     }
@@ -284,7 +302,9 @@ function movePlayers(s: MatchState, dt: number, celebrate: boolean): void {
       const b = s.players[j]!;
       const dx = b.pos.x - a.pos.x;
       const dy = b.pos.y - a.pos.y;
-      const d = Math.hypot(dx, dy);
+      // Préfiltre exact : hypot(dx, dy) >= max(|dx|, |dy|), donc ces paires sont trop loin.
+      if (dx >= r2 || -dx >= r2 || dy >= r2 || -dy >= r2) continue;
+      const d = hypot(dx, dy);
       if (d > 0.001 && d < r2) {
         const push = (r2 - d) / 2;
         a.pos.x -= (dx / d) * push;
@@ -304,7 +324,8 @@ function updateBall(s: MatchState, dt: number): void {
       if (o.side === carrier.side || o.setup.role === 'GK' || o.action !== 'none') continue;
       if (dist(o.pos, s.ball.pos) < 1.0 && rand(s) < (o.setup.stats.tackle / 100) * 1.1 * dt) {
         s.ball.ownerId = -1;
-        s.ball.vel = { x: (s.ball.pos.x - carrier.pos.x) * 4, y: (s.ball.pos.y - carrier.pos.y) * 4 };
+        s.ball.vel.x = (s.ball.pos.x - carrier.pos.x) * 4;
+        s.ball.vel.y = (s.ball.pos.y - carrier.pos.y) * 4;
         carrier.kickCooldown = 0.4;
         break;
       }
