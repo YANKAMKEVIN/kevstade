@@ -15,7 +15,8 @@
     "ci": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e",
     "e2e:specs": "playwright test",
     "e2e:bot": "node e2e/playthrough.mjs",
-    "bench:alloc": "esbuild scripts/alloc-bench.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/alloc-bench.mjs --log-level=warning && node --expose-gc --min-semi-space-size=256 --max-semi-space-size=256 node_modules/.cache/alloc-bench.mjs"
+    "bench:alloc": "esbuild scripts/alloc-bench.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/alloc-bench.mjs --log-level=warning && node --expose-gc --min-semi-space-size=256 --max-semi-space-size=256 node_modules/.cache/alloc-bench.mjs",
+    "e2e:visual:update": "playwright test visual.spec.ts --update-snapshots"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.1.0",
