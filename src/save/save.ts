@@ -67,6 +67,30 @@ export function defaultSettings(): Settings {
   return { master: 0.8, music: 0.5, sfx: 0.8, matchLength: 'normal', assist: true, vibration: true, showFps: false, leftHanded: false, quality: 'auto' };
 }
 
+/**
+ * Réglages relus depuis le stockage : chaque champ est vérifié (type, bornes, valeurs permises).
+ * Un volume « NaN » ferait planter WebAudio, une qualité inconnue fausserait le rendu.
+ */
+export function sanitizeSettings(raw: unknown): Settings {
+  const d = defaultSettings();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
+  const r = raw as Record<string, unknown>;
+  const vol = (v: unknown, def: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : def);
+  const bool = (v: unknown, def: boolean): boolean => (typeof v === 'boolean' ? v : def);
+  const pick = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
+  return {
+    master: vol(r.master, d.master),
+    music: vol(r.music, d.music),
+    sfx: vol(r.sfx, d.sfx),
+    matchLength: pick(r.matchLength, ['court', 'normal', 'long'] as const, d.matchLength),
+    assist: bool(r.assist, d.assist),
+    vibration: bool(r.vibration, d.vibration),
+    showFps: bool(r.showFps, d.showFps),
+    leftHanded: bool(r.leftHanded, d.leftHanded),
+    quality: pick(r.quality, ['auto', 'basse', 'haute'] as const, d.quality),
+  };
+}
+
 /** Somme de contrôle FNV-1a de la chaîne JSON. */
 export function checksum(str: string): string {
   let h = 0x811c9dc5;
@@ -121,10 +145,29 @@ export function encode(data: SaveData): string {
   return JSON.stringify({ v: data.version, sum: checksum(json), data: json });
 }
 
+type Envelope = { v: number; sum: string; data: string };
+
+function parseEnvelope(text: string): Envelope {
+  const env = JSON.parse(text) as Envelope | null;
+  if (!env || typeof env !== 'object' || typeof env.data !== 'string' || checksum(env.data) !== env.sum) throw new Error('Somme de contrôle invalide');
+  return env;
+}
+
+/** L'enveloppe est-elle intacte (JSON lisible et somme de contrôle juste) ? */
+export function isIntact(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    parseEnvelope(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function decode(text: string): SaveData {
-  const env = JSON.parse(text) as { v: number; sum: string; data: string };
-  if (typeof env.data !== 'string' || checksum(env.data) !== env.sum) throw new Error('Somme de contrôle invalide');
-  return migrate(JSON.parse(env.data) as Record<string, unknown>);
+  const data = JSON.parse(parseEnvelope(text).data) as unknown;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Sauvegarde illisible');
+  return migrate(data as Record<string, unknown>);
 }
 
 export class SaveStore {
@@ -134,8 +177,10 @@ export class SaveStore {
     data.updatedAt = Date.now();
     const text = encode(data);
     try {
+      // On ne remplace la copie de secours que par une sauvegarde intacte :
+      // une version principale abîmée ne doit jamais écraser un bon secours.
       const prev = this.kv.getItem(key(slot));
-      if (prev) this.kv.setItem(bakKey(slot), prev);
+      if (prev && isIntact(prev)) this.kv.setItem(bakKey(slot), prev);
       this.kv.setItem(key(slot), text);
       return true;
     } catch {
@@ -145,16 +190,20 @@ export class SaveStore {
 
   /** Lit un emplacement ; bascule sur la copie de secours si besoin. */
   read(slot: number): { data: SaveData | null; restored: boolean; error?: string } {
-    const main = this.kv.getItem(key(slot));
+    const main = this.get(key(slot));
     if (!main) return { data: null, restored: false };
     try {
       return { data: decode(main), restored: false };
     } catch (e) {
-      const bak = this.kv.getItem(bakKey(slot));
+      const bak = this.get(bakKey(slot));
       if (bak) {
         try {
           const data = decode(bak);
-          this.kv.setItem(key(slot), bak);
+          try {
+            this.kv.setItem(key(slot), bak);
+          } catch {
+            /* stockage en lecture seule : on garde au moins la partie en mémoire */
+          }
           return { data, restored: true };
         } catch {
           /* copie de secours aussi illisible */
@@ -164,9 +213,22 @@ export class SaveStore {
     }
   }
 
+  /** Lecture qui ne lève jamais (stockage bloqué en cours de partie, quota, mode privé). */
+  private get(k: string): string | null {
+    try {
+      return this.kv.getItem(k);
+    } catch {
+      return null;
+    }
+  }
+
   remove(slot: number): void {
-    this.kv.removeItem(key(slot));
-    this.kv.removeItem(bakKey(slot));
+    try {
+      this.kv.removeItem(key(slot));
+      this.kv.removeItem(bakKey(slot));
+    } catch {
+      /* rien à effacer si le stockage est inaccessible */
+    }
   }
 
   summaries(): ({ slot: number; club: string; season: number; division: number; updatedAt: number; playTime: number } | null)[] {
@@ -187,7 +249,7 @@ export class SaveStore {
   loadSettings(): Settings {
     try {
       const raw = this.kv.getItem(SETTINGS_KEY);
-      return raw ? { ...defaultSettings(), ...(JSON.parse(raw) as Partial<Settings>) } : defaultSettings();
+      return raw ? sanitizeSettings(JSON.parse(raw)) : defaultSettings();
     } catch {
       return defaultSettings();
     }
@@ -203,7 +265,7 @@ export class SaveStore {
 
   /** Export texte (copier-coller entre appareils). */
   exportSlot(slot: number): string | null {
-    return this.kv.getItem(key(slot));
+    return this.get(key(slot));
   }
 
   importSlot(slot: number, text: string): { ok: boolean; error?: string } {
