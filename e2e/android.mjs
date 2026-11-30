@@ -102,7 +102,8 @@ try {
   await tapOn(page, '[data-testid=kickoff]');
   if (!(await until(page, 'le match commence', () => document.body.dataset.screen === 'match' && !!window.__kevstade.match(), 30000))) throw new Error("le match n'a pas commencé");
   // En portrait, le match demande de tourner le téléphone : on le joue à l'horizontale.
-  check(await page.evaluate(() => getComputedStyle(document.querySelector('.rotate-hint')).display !== 'none'), 'portrait : le match invite à tourner le téléphone');
+  // (l'invite n'existe que pour un écran tactile « grossier » : l'émulateur se déclare parfois en pointeur fin)
+  if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) check(await page.evaluate(() => getComputedStyle(document.querySelector('.rotate-hint')).display !== 'none'), 'portrait : le match invite à tourner le téléphone');
   await rotate(page, 1);
   await sleep(1500);
 
@@ -152,6 +153,7 @@ try {
 
   // Paysage (téléphone tenu à l'horizontale), en pause.
   if (!pause) await back();
+  await rotate(page, 1); // le passage par l'écran d'accueil d'Android a pu remettre le portrait
   const land = await page.evaluate(() => {
     const inside = (sel) => { const b = document.querySelector(sel)?.getBoundingClientRect(); return !!b && b.width > 0 && b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1; };
     const c = document.querySelector('#game').getBoundingClientRect();
