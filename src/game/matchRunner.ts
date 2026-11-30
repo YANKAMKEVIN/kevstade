@@ -116,11 +116,19 @@ export class MatchRunner {
     const o = this.hud.overlay;
     if (!o) return;
     o.innerHTML = p
-      ? `<div class="overlay"><div class="panel panel--accent"><h2 class="h2">PAUSE</h2>
+      ? `<div class="overlay"><div class="panel panel--accent" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 class="h2" id="pause-title">PAUSE</h2>
           <button class="btn" data-act="resume" data-testid="resume">REPRENDRE</button>
           <button class="btn btn--ghost" data-act="sim-rest" data-testid="sim-rest">SIMULER LA FIN DU MATCH</button>
           <p class="small muted">${this.opts.humanSide !== null ? 'Clavier : ZQSD · J passe · K tir · L lob · Maj sprint' : ''}</p></div></div>`
       : '';
+    // Focus : sur REPRENDRE pendant la pause (clavier), puis rendu au jeu à la reprise. Sinon le
+    // bouton ❚❚ cliqué à la souris garde le focus et la touche de tir (Entrée) le « clique » :
+    // chaque tir remettait le match en pause.
+    if (p) o.querySelector<HTMLElement>('[data-act="resume"]')?.focus({ preventScroll: true });
+    else {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && this.app.root.contains(active)) active.blur();
+    }
   }
 
   /** Termine le match instantanément, l'IA jouant pour les deux camps. */

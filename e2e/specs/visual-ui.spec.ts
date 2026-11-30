@@ -5,8 +5,7 @@ import { hooks, tid, waitScreen, watchErrors } from './helpers';
  * Captures de référence de l'interface (écrans DOM) : titre, emplacements, nouvelle carrière,
  * onglets du hub, options, aide, avant-match, pause, résultat. Carrière rendue déterministe :
  * hasard du navigateur remplacé par un générateur à graine fixe, horloge figée.
- * Le canvas du match est caché quand il passe derrière l'interface ; sur la pause, le match figé
- * reste visible sous le flou (graine fixe, donc la même image).
+ * Le canvas du match est caché (visual-ui.css) : il a ses propres captures dans visual.spec.ts.
  * Mise à jour volontaire : npm run e2e:visual:update (puis relire les images).
  */
 async function deterministic(page: Page): Promise<void> {
@@ -23,9 +22,6 @@ async function deterministic(page: Page): Promise<void> {
   });
 }
 
-/** Canvas du match (plein écran, derrière l'interface) et notifications éphémères cachés. */
-const HIDE = '#game { visibility: hidden !important; } .toasts { display: none !important; }';
-
 /** Attend polices et illustrations, puis compare l'écran entier. */
 async function shot(page: Page, name: string): Promise<void> {
   await page.evaluate(async () => {
@@ -33,7 +29,7 @@ async function shot(page: Page, name: string): Promise<void> {
     await Promise.all([...document.images].map((i) => (i.complete ? null : i.decode().catch(() => null))));
   });
   await page.waitForTimeout(350); // fondu d'entrée de l'écran (.25 s)
-  await expect(page).toHaveScreenshot(`ui-${name}.png`, { animations: 'disabled', caret: 'hide', style: HIDE });
+  await expect(page).toHaveScreenshot(`ui-${name}.png`, { animations: 'disabled', caret: 'hide', stylePath: 'e2e/specs/visual-ui.css' });
 }
 
 async function career(page: Page): Promise<void> {

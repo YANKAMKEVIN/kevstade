@@ -1,0 +1,3 @@
+/* Captures de l'interface : canvas du match (plein écran, derrière l'interface) et notifications éphémères cachés. */
+#game { visibility: hidden !important; }
+.toasts { display: none !important; }

@@ -61,4 +61,17 @@ test.describe('téléphone en paysage', () => {
     await expect(tid(page, 'friendly')).toBeInViewport();
     expect(errors).toEqual([]);
   });
+
+  test('cibles tactiles : sélecteurs des options de 44 px', async ({ page }) => {
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    await tid(page, 'options').tap();
+    await waitScreen(page, 'options');
+    const heights = await page.locator('[data-act="opt-seg"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(6);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(43.5);
+    // Un toucher change bien le réglage.
+    await page.locator('[data-key="matchLength"][data-val="court"]').tap();
+    await expect(page.locator('[data-key="matchLength"][data-val="court"]')).toHaveClass(/on/);
+  });
 });
