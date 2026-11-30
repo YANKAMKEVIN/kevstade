@@ -1,0 +1,8 @@
+{
+  "$comment": "Kit mobile : source de l'icône = l'illustration de l'écran titre (src/assets/art/titre.webp), recadrée sur la buteuse en pleine reprise de volée. appId et nom : capacitor.config.json.",
+  "icon": {
+    "background": "src/assets/art/titre.webp",
+    "backgroundCrop": { "left": 640, "top": 0, "width": 900, "height": 900 },
+    "color": "#0b1230"
+  }
+}

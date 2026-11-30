@@ -22,6 +22,23 @@ La jauge **Éclair** se remplit en jouant (passes réussies, tirs cadrés, arrê
 - Budget, salaires, sponsors, billetterie, stade, centre d’entraînement et académie qui sortent des jeunes chaque saison.
 - 3 emplacements de sauvegarde, export et import.
 
+## Appli Android
+
+L'APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevstade/releases/latest/download/kevstade.apk> (l'ouvrir, puis autoriser l'installation).
+
+- Plein écran, écran toujours allumé, icône et écran de démarrage tirés de l'illustration du titre (la reprise de volée sous l'orage).
+- Commandes tactiles : stick sous le pouce gauche, boutons Passe, Tir, Lob et Sprint à droite.
+- Bouton retour :
+  - en plein match, il met en pause, puis reprend (jamais d'abandon accidentel) ;
+  - dans le bureau du club, il revient à l'accueil, puis au menu (carrière sauvegardée) ;
+  - avant le coup d'envoi, il ramène au bureau ;
+  - ailleurs, il fait comme le bouton « Retour » de l'écran ;
+  - au titre, il quitte l'appli.
+- Quand l'appli passe derrière, le match se met en pause, le son se coupe et la carrière est sauvegardée.
+- Tout est embarqué, polices comprises : l'appli marche hors ligne.
+
+La CI (`.github/workflows/android.yml`) construit l'APK, le fait jouer au doigt sur un émulateur Android (`e2e/android.mjs` : nouvelle carrière, bureau du club, vrai match au stick tactile, bouton retour, arrière-plan, paysage) puis le publie dans les Releases à chaque fusion. Signature : secrets `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, créés par `bash mobile/creer-cle.sh`.
+
 ## Architecture
 ```
 src/core      aléatoire déterministe, vecteurs

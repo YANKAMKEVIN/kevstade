@@ -15,6 +15,8 @@ import { registerSquad, squadTab, tacticsTab } from './ui/screens/squad';
 import { registerTitle, showOptions, showTitle } from './ui/screens/title';
 import { showFriendly } from './ui/screens/friendly';
 import { userFixture } from './career/season';
+import { initNatif } from './native/natif';
+import { BOUTONS_RETOUR, type ActionRetour, type EtatRetour } from './native/retour';
 
 const app = new App(document.getElementById('ui')!);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -75,6 +77,40 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+/** Bouton « retour » de l'écran affiché, s'il en a un. */
+const boutonRetour = (): HTMLElement | null => {
+  for (const sel of BOUTONS_RETOUR) {
+    const b = app.root.querySelector<HTMLElement>(sel);
+    if (b) return b;
+  }
+  return null;
+};
+
+// Appli Android : bouton retour et mise en arrière-plan (sans effet dans le navigateur).
+initNatif({
+  etatRetour: (): EtatRetour => ({
+    ecran: document.body.dataset.screen ?? 'title',
+    pause: runner?.isPaused ?? false,
+    fini: runner?.state.phase === 'fulltime',
+    onglet: app.tab,
+    bouton: !!boutonRetour(),
+  }),
+  retour: (a: Exclude<ActionRetour, 'quitter'>) => {
+    if (a === 'pause' || a === 'reprendre') runner?.setPaused(a === 'pause');
+    else if (a === 'accueil') app.root.querySelector<HTMLElement>('[data-act=tab][data-tab=accueil]')?.click();
+    else if (a === 'menu') app.root.querySelector<HTMLElement>('[data-act=hub-quit]')?.click();
+    else if (a === 'hub') openHub();
+    else if (a === 'bouton') boutonRetour()?.click();
+    else if (a === 'titre') showTitle(app);
+  },
+  veille: (active: boolean) => {
+    app.sound.setHidden(active);
+    if (!active) return;
+    runner?.setPaused(true);
+    if (app.save) app.persist();
+  },
+});
+
 showTitle(app);
 document.getElementById('loader')?.classList.add('done');
 
@@ -87,7 +123,7 @@ declare global {
 window.__kevstade = {
   screen: () => document.body.dataset.screen,
   career: () => app.save?.career ?? null,
-  match: () => (runner ? { phase: runner.state.phase, score: runner.state.score, half: runner.state.half, clock: runner.state.clock, controlled: runner.state.controlled, paused: runner.isPaused } : null),
+  match: () => (runner ? { phase: runner.state.phase, score: runner.state.score, half: runner.state.half, clock: runner.state.clock, controlled: runner.state.controlled, paused: runner.isPaused, me: { ...runner.state.players[runner.state.controlled]!.pos } } : null),
   setAuto: (on: boolean, speed = 1) => {
     if (runner) {
       runner.auto = on;

@@ -1,0 +1,15 @@
+{
+  "appId": "dev.kevin.kevstade",
+  "appName": "KEVSTADE",
+  "webDir": "dist",
+  "backgroundColor": "#0b1230",
+  "loggingBehavior": "debug",
+  "android": {
+    "backgroundColor": "#0b1230",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable", "hidden": true }
+  }
+}

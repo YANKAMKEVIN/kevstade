@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'e2e/out', 'scratch'] },
+  { ignores: ['dist', 'node_modules', 'e2e/out', 'scratch', 'android', 'e2e/android*.mjs'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -12,6 +12,10 @@ export default tseslint.config(
       'no-constant-condition': ['error', { checkLoops: false }],
       'max-lines': ['error', { max: 650, skipBlankLines: true, skipComments: true }],
     },
+  },
+  {
+    files: ['mobile/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly', Buffer: 'readonly' } },
   },
   {
     files: ['e2e/**/*.mjs'],
