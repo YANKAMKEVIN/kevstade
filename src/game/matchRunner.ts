@@ -5,6 +5,7 @@ import { MatchRenderer } from '../render/renderer';
 import type { StadiumTheme } from '../render/theme';
 import { isTouchDevice, mountTouchControls } from '../input/touch';
 import { esc } from '../ui/dom';
+import { FrameStats } from './frameStats';
 import type { App } from './app';
 
 export interface MatchSetupOpts {
@@ -39,6 +40,10 @@ export class MatchRunner {
   auto = false;
   timeScale = 1;
   private hud: Record<string, HTMLElement> = {};
+  /** Coût de chaque image (simulation + rendu + HUD), lu par les tests de performance. */
+  readonly stats = new FrameStats();
+  /** Qualité réduite par la qualité automatique (téléphone qui peine). */
+  degraded = false;
 
   constructor(
     private app: App,
@@ -111,11 +116,19 @@ export class MatchRunner {
     const o = this.hud.overlay;
     if (!o) return;
     o.innerHTML = p
-      ? `<div class="overlay"><div class="panel panel--accent"><h2 class="h2">PAUSE</h2>
+      ? `<div class="overlay"><div class="panel panel--accent" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 class="h2" id="pause-title">PAUSE</h2>
           <button class="btn" data-act="resume" data-testid="resume">REPRENDRE</button>
           <button class="btn btn--ghost" data-act="sim-rest" data-testid="sim-rest">SIMULER LA FIN DU MATCH</button>
           <p class="small muted">${this.opts.humanSide !== null ? 'Clavier : ZQSD · J passe · K tir · L lob · Maj sprint' : ''}</p></div></div>`
       : '';
+    // Focus : sur REPRENDRE pendant la pause (clavier), puis rendu au jeu à la reprise. Sinon le
+    // bouton ❚❚ cliqué à la souris garde le focus et la touche de tir (Entrée) le « clique » :
+    // chaque tir remettait le match en pause.
+    if (p) o.querySelector<HTMLElement>('[data-act="resume"]')?.focus({ preventScroll: true });
+    else {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && this.app.root.contains(active)) active.blur();
+    }
   }
 
   /** Termine le match instantanément, l'IA jouant pour les deux camps. */
@@ -129,6 +142,7 @@ export class MatchRunner {
 
   private frame(t: number): void {
     if (this.ended) return;
+    const t0 = performance.now();
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
     this.trackFps(dt);
@@ -151,6 +165,7 @@ export class MatchRunner {
       this.bannerTimer += dt;
       if (this.bannerTimer > 1.6 || this.timeScale > 1) this.finish();
     }
+    this.stats.record(performance.now() - t0);
     this.raf = requestAnimationFrame(this.tick);
   }
 
@@ -165,6 +180,7 @@ export class MatchRunner {
       this.lowFps = fps < 45 ? this.lowFps + 1 : 0;
       if (this.lowFps >= 2) {
         this.renderer.setQuality(1);
+        this.degraded = true;
         this.lowFps = -100;
       }
     }

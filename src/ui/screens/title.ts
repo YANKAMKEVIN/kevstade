@@ -4,7 +4,7 @@ import { NATIONAL_CLUBS, DIVISION_NAMES } from '../../career/names';
 import { addNews } from '../../career/news';
 import { slug } from '../../career/world';
 import type { App } from '../../game/app';
-import { newSave, SLOT_COUNT, type MatchLength, type SlotSummary } from '../../save/save';
+import { newSave, SLOT_COUNT, type MatchLength, type SlotIssue, type SlotSummary } from '../../save/save';
 import { artBg } from '../art';
 import { crestSvg } from '../crest';
 import { esc, fmtTime, toast } from '../dom';
@@ -16,11 +16,37 @@ function lastPlayed(app: App): SlotSummary | undefined {
   return last;
 }
 
+/** Phrase du bandeau pour un incident de sauvegarde. */
+function issueText(i: SlotIssue, sums: (SlotSummary | null)[]): string {
+  const s = sums[i.slot];
+  const where = `Emplacement ${i.slot + 1}${s ? ` (${esc(s.club)}, saison ${s.season})` : ''}`;
+  if (i.kind === 'restored') return `<strong>${where}</strong> : la sauvegarde principale était abîmée, la copie de secours a été restaurée. Les toutes dernières actions peuvent manquer.`;
+  return `<strong>${where}</strong> : sauvegarde illisible${i.error ? ` (${esc(i.error)})` : ''}. Elle n'est pas effacée, mais commencer une carrière à cet emplacement la remplacera.`;
+}
+
+/**
+ * Bandeau accessible (role="status", annoncé par les lecteurs d'écran) qui signale ce que la
+ * lecture des emplacements a réparé ou n'a pas pu lire : sans lui, une restauration depuis la
+ * copie de secours passerait inaperçue.
+ */
+function issuesBanner(app: App): string {
+  const issues = app.store.slotIssues().filter((i) => !i.seen);
+  if (!issues.length) return '';
+  const sums = app.store.summaries();
+  const bad = issues.some((i) => i.kind === 'unreadable');
+  return `<div class="notice ${bad ? 'notice--mauvaise' : ''}" role="status" aria-live="polite" data-testid="save-notice">
+      <span class="notice__icon" aria-hidden="true">${bad ? '!' : '↺'}</span>
+      <div class="notice__text">${issues.map((i) => `<p>${issueText(i, sums)}</p>`).join('')}</div>
+      <button class="btn btn--ghost btn--small" data-act="ack-issues" data-testid="save-notice-ok">COMPRIS</button>
+    </div>`;
+}
+
 export function showTitle(app: App): void {
   app.show('title', () => {
     const last = lastPlayed(app);
     return `
     <section class="screen title" style="${artBg('titre', 0.25)}">
+      ${issuesBanner(app)}
       <div class="title__logo">
         <div class="kicker">FOOTBALL ARCADE · 5 CONTRE 5</div>
         <div class="name">LIGUE<em>ÉCLAIR <span class="bolt-deco"></span></em></div>
@@ -44,6 +70,7 @@ export function showTitle(app: App): void {
 export function showSlots(app: App): void {
   app.show('slots', () => {
     const sums = app.store.summaries();
+    const unreadable = new Set(app.store.slotIssues().filter((i) => i.kind === 'unreadable').map((i) => i.slot));
     return `
     <section class="screen" style="${artBg('vestiaire', 0.6)}">
       <div class="row"><button class="btn btn--ghost btn--small" data-act="title">← RETOUR</button></div>
@@ -51,7 +78,7 @@ export function showSlots(app: App): void {
       <div class="cards" style="max-width:900px">
         ${Array.from({ length: SLOT_COUNT }, (_, i) => {
           const s = sums[i];
-          if (!s) return `<button class="card" data-act="new-career" data-slot="${i}" data-testid="slot-new-${i}"><div class="card__name">EMPLACEMENT ${i + 1}</div><div class="muted">Vide · nouvelle carrière</div><div class="btn btn--small" style="align-self:flex-start;margin-top:8px">COMMENCER</div></button>`;
+          if (!s) return `<button class="card" data-act="new-career" data-slot="${i}" data-testid="slot-new-${i}"><div class="card__name">EMPLACEMENT ${i + 1}</div><div class="muted">${unreadable.has(i) ? '<span class="chip chip--corail chip--fort" data-testid="slot-unreadable-' + i + '">SAUVEGARDE ILLISIBLE</span><br>Commencer ici la remplacera' : 'Vide · nouvelle carrière'}</div><div class="btn btn--small" style="align-self:flex-start;margin-top:8px">COMMENCER</div></button>`;
           return `<div class="card"><div class="card__name">${esc(s.club)}</div><div class="muted small">Saison ${s.season} · ${DIVISION_NAMES[s.division] ?? ''}<br>Temps de jeu : ${fmtTime(s.playTime)}</div>
             <div class="row" style="margin-top:8px"><button class="btn btn--small" data-act="continue" data-slot="${i}" data-testid="slot-load-${i}">JOUER</button>
             <button class="btn btn--ghost btn--small" data-act="delete-slot" data-slot="${i}">EFFACER</button></div></div>`;
@@ -137,6 +164,12 @@ export function showHelp(app: App): void {
 
 export function registerTitle(app: App, hooks: { openHub: () => void; friendly: () => void }): void {
   app.on('title', () => showTitle(app));
+  app.on('ack-issues', () => {
+    app.store.acknowledgeIssues();
+    showTitle(app);
+    // Le bouton disparaît avec le bandeau : le focus clavier revient sur la première action du menu.
+    app.root.querySelector<HTMLElement>('.title__menu .btn')?.focus();
+  });
   app.on('slots', () => showSlots(app));
   app.on('help', () => showHelp(app));
   app.on('friendly', () => hooks.friendly());

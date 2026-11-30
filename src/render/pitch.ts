@@ -111,43 +111,47 @@ function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, color
   g.fill();
 }
 
-/** Cadre et filets d'un but (dessinés en 3D simple). part : 'back' avant les joueurs, 'front' après. */
+/**
+ * Cadre et filets d'un but (dessinés en 3D simple). part : 'back' avant les joueurs, 'front' après.
+ * Dessiné à chaque image : les points sont projetés à la volée (moveTo/lineTo), sans tableau
+ * intermédiaire, pour ne rien allouer.
+ */
 export function drawGoal(ctx: CanvasRenderingContext2D, cam: Camera, dir: 1 | -1, part: 'back' | 'front'): void {
   const gx = dir * HALF_L;
   const bx = gx + dir * PITCH.goalDepth;
   const h = PITCH.goalHeight;
-  const P = (x: number, y: number, z: number): [number, number] => [sx(cam, x), sy(cam, y, z)];
+  const G = GOAL_HALF;
   ctx.save();
   ctx.lineCap = 'round';
   if (part === 'back') {
     // Ombre du but.
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    poly(ctx, [P(gx, -GOAL_HALF, 0), P(bx + dir * 1.2, -GOAL_HALF, 0), P(bx + dir * 1.2, GOAL_HALF, 0), P(gx, GOAL_HALF, 0)]);
+    quad(ctx, cam, gx, -G, 0, bx + dir * 1.2, -G, 0, bx + dir * 1.2, G, 0, gx, G, 0);
     ctx.fill();
     // Filets : fond, côtés, toit.
     ctx.fillStyle = 'rgba(240,244,255,0.10)';
-    poly(ctx, [P(bx, -GOAL_HALF, 0), P(bx, -GOAL_HALF, h * 0.85), P(bx, GOAL_HALF, h * 0.85), P(bx, GOAL_HALF, 0)]);
+    quad(ctx, cam, bx, -G, 0, bx, -G, h * 0.85, bx, G, h * 0.85, bx, G, 0);
     ctx.fill();
-    poly(ctx, [P(gx, -GOAL_HALF, h), P(bx, -GOAL_HALF, h * 0.85), P(bx, GOAL_HALF, h * 0.85), P(gx, GOAL_HALF, h)]);
+    quad(ctx, cam, gx, -G, h, bx, -G, h * 0.85, bx, G, h * 0.85, gx, G, h);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
     ctx.lineWidth = Math.max(0.6, cam.s * 0.035);
     ctx.beginPath();
-    for (let y = -GOAL_HALF; y <= GOAL_HALF + 0.01; y += 0.9) {
-      line(ctx, P(bx, y, 0), P(bx, y, h * 0.85));
-      line(ctx, P(gx, y, h), P(bx, y, h * 0.85));
+    for (let y = -G; y <= G + 0.01; y += 0.9) {
+      seg(ctx, cam, bx, y, 0, bx, y, h * 0.85);
+      seg(ctx, cam, gx, y, h, bx, y, h * 0.85);
     }
-    for (let z = 0; z <= h * 0.85; z += 0.6) line(ctx, P(bx, -GOAL_HALF, z), P(bx, GOAL_HALF, z));
+    for (let z = 0; z <= h * 0.85; z += 0.6) seg(ctx, cam, bx, -G, z, bx, G, z);
     for (let x = 0; x <= PITCH.goalDepth; x += 0.75) {
       const xx = gx + dir * x;
       const zz = h - (x / PITCH.goalDepth) * h * 0.15;
-      line(ctx, P(xx, -GOAL_HALF, 0), P(xx, -GOAL_HALF, zz));
-      line(ctx, P(xx, -GOAL_HALF, zz), P(xx, GOAL_HALF, zz));
+      seg(ctx, cam, xx, -G, 0, xx, -G, zz);
+      seg(ctx, cam, xx, -G, zz, xx, G, zz);
     }
     ctx.stroke();
     // Poteau du fond et transversale.
-    post(ctx, cam, P(gx, -GOAL_HALF, 0), P(gx, -GOAL_HALF, h));
-    post(ctx, cam, P(gx, -GOAL_HALF, h), P(gx, GOAL_HALF, h));
+    post(ctx, cam, gx, -G, 0, gx, -G, h);
+    post(ctx, cam, gx, -G, h, gx, G, h);
   } else {
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = Math.max(0.6, cam.s * 0.035);
@@ -155,36 +159,52 @@ export function drawGoal(ctx: CanvasRenderingContext2D, cam: Camera, dir: 1 | -1
     for (let x = 0; x <= PITCH.goalDepth; x += 0.75) {
       const xx = gx + dir * x;
       const zz = h - (x / PITCH.goalDepth) * h * 0.15;
-      line(ctx, P(xx, GOAL_HALF, 0), P(xx, GOAL_HALF, zz));
+      seg(ctx, cam, xx, G, 0, xx, G, zz);
     }
-    line(ctx, P(gx, GOAL_HALF, h), P(bx, GOAL_HALF, h * 0.85));
+    seg(ctx, cam, gx, G, h, bx, G, h * 0.85);
     ctx.stroke();
-    post(ctx, cam, P(gx, GOAL_HALF, 0), P(gx, GOAL_HALF, h));
+    post(ctx, cam, gx, G, 0, gx, G, h);
   }
   ctx.restore();
 }
 
-function post(ctx: CanvasRenderingContext2D, cam: Camera, a: [number, number], b: [number, number]): void {
+/** Poteau (ombre décalée d'un pixel, puis montant blanc) entre deux points du monde. */
+function post(ctx: CanvasRenderingContext2D, cam: Camera, x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): void {
+  const ax = sx(cam, x1);
+  const ay = sy(cam, y1, z1);
+  const bx = sx(cam, x2);
+  const by = sy(cam, y2, z2);
   ctx.strokeStyle = 'rgba(0,0,0,0.35)';
   ctx.lineWidth = cam.s * 0.24;
   ctx.beginPath();
-  line(ctx, [a[0] + 1, a[1] + 1], [b[0] + 1, b[1] + 1]);
+  ctx.moveTo(ax + 1, ay + 1);
+  ctx.lineTo(bx + 1, by + 1);
   ctx.stroke();
   ctx.strokeStyle = '#f8fafc';
   ctx.lineWidth = cam.s * 0.2;
   ctx.beginPath();
-  line(ctx, a, b);
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
   ctx.stroke();
 }
 
-function line(ctx: CanvasRenderingContext2D, a: [number, number], b: [number, number]): void {
-  ctx.moveTo(a[0], a[1]);
-  ctx.lineTo(b[0], b[1]);
+/** Segment entre deux points du monde, ajouté au chemin courant. */
+function seg(ctx: CanvasRenderingContext2D, cam: Camera, x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): void {
+  ctx.moveTo(sx(cam, x1), sy(cam, y1, z1));
+  ctx.lineTo(sx(cam, x2), sy(cam, y2, z2));
 }
 
-function poly(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
+/** Quadrilatère fermé (nouveau chemin) entre quatre points du monde. */
+function quad(
+  ctx: CanvasRenderingContext2D, cam: Camera,
+  x1: number, y1: number, z1: number, x2: number, y2: number, z2: number,
+  x3: number, y3: number, z3: number, x4: number, y4: number, z4: number,
+): void {
   ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.moveTo(sx(cam, x1), sy(cam, y1, z1));
+  ctx.lineTo(sx(cam, x2), sy(cam, y2, z2));
+  ctx.lineTo(sx(cam, x3), sy(cam, y3, z3));
+  ctx.lineTo(sx(cam, x4), sy(cam, y4, z4));
   ctx.closePath();
 }
 

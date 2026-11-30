@@ -100,4 +100,7 @@ window.__kevstade = {
   seasonEnd: () => showSeasonEnd(app),
   storageKeys: () => Object.keys(localStorage),
   summaryLoads: () => app.store.summaryLoads,
+  /** Coût des images du match en cours (tests de performance). */
+  perf: () => (runner ? { ...runner.stats.summary(), degraded: runner.degraded, dpr: (canvas.width / Math.max(1, canvas.clientWidth)) } : null),
+  resetPerf: () => runner?.stats.reset(),
 };

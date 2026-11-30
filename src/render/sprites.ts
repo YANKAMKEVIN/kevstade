@@ -71,35 +71,9 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, cam: Camera, p: MatchP
   const kick = p.action === 'kick' ? 1 : 0;
 
   // Jambes.
-  const leg = (a: number, front: boolean): void => {
-    const footX = Math.sin(a) * legLen;
-    const footY = hipY + Math.cos(a) * legLen;
-    ctx.strokeStyle = front ? second : shade(second, -0.25);
-    ctx.lineWidth = u * 0.36;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, hipY);
-    ctx.lineTo(footX * 0.5, (hipY + footY) / 2);
-    ctx.stroke();
-    ctx.strokeStyle = front ? skin : shade(skin, -0.2);
-    ctx.lineWidth = u * 0.22;
-    ctx.beginPath();
-    ctx.moveTo(footX * 0.5, (hipY + footY) / 2);
-    ctx.lineTo(footX * 0.8, footY - legLen * 0.25);
-    ctx.stroke();
-    ctx.strokeStyle = isGK ? '#e5e7eb' : look.kit.primary;
-    ctx.lineWidth = u * 0.24;
-    ctx.beginPath();
-    ctx.moveTo(footX * 0.8, footY - legLen * 0.25);
-    ctx.lineTo(footX, footY);
-    ctx.stroke();
-    ctx.fillStyle = '#111';
-    ctx.beginPath();
-    ctx.ellipse(footX + u * 0.12, footY, u * 0.2, u * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  leg(-swing, false);
-  leg(kick ? 1.1 : swing, true);
+  const boot = isGK ? '#e5e7eb' : look.kit.primary;
+  leg(ctx, u, hipY, legLen, -swing, false, second, skin, boot);
+  leg(ctx, u, hipY, legLen, kick ? 1.1 : swing, true, second, skin, boot);
 
   // Short.
   ctx.fillStyle = second;
@@ -118,17 +92,14 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, cam: Camera, p: MatchP
   ctx.clip();
   if (!isGK) pattern(ctx, u, look.kit, shoulderY, hipY);
   // Ombrage latéral pour le volume.
-  const sh = ctx.createLinearGradient(-u * 0.42, 0, u * 0.42, 0);
-  sh.addColorStop(0, 'rgba(255,255,255,0.18)');
-  sh.addColorStop(1, 'rgba(0,0,0,0.25)');
-  ctx.fillStyle = sh;
+  ctx.fillStyle = torsoShade(ctx, u);
   ctx.fillRect(-u, shoulderY - u, u * 2, u * 3);
   ctx.restore();
   if (back && u > 11) {
     ctx.save();
     ctx.scale(flip, 1);
     ctx.fillStyle = isGK ? '#0b1230' : contrast(jersey);
-    ctx.font = `800 ${u * 0.48}px "Barlow Condensed", sans-serif`;
+    ctx.font = numberFont(u);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(p.setup.number), 0, (shoulderY + hipY) / 2);
@@ -183,6 +154,65 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, cam: Camera, p: MatchP
       ctx.fill();
     }
   }
+}
+
+/**
+ * Jambe (cuisse au short, mollet, chaussette, chaussure). Fonction de module et non fermeture
+ * créée dans drawPlayer : rien n'est alloué par joueur et par image.
+ */
+function leg(ctx: CanvasRenderingContext2D, u: number, hipY: number, legLen: number, a: number, front: boolean, second: string, skin: string, boot: string): void {
+  const footX = Math.sin(a) * legLen;
+  const footY = hipY + Math.cos(a) * legLen;
+  ctx.strokeStyle = front ? second : shade(second, -0.25);
+  ctx.lineWidth = u * 0.36;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, hipY);
+  ctx.lineTo(footX * 0.5, (hipY + footY) / 2);
+  ctx.stroke();
+  ctx.strokeStyle = front ? skin : shade(skin, -0.2);
+  ctx.lineWidth = u * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(footX * 0.5, (hipY + footY) / 2);
+  ctx.lineTo(footX * 0.8, footY - legLen * 0.25);
+  ctx.stroke();
+  ctx.strokeStyle = boot;
+  ctx.lineWidth = u * 0.24;
+  ctx.beginPath();
+  ctx.moveTo(footX * 0.8, footY - legLen * 0.25);
+  ctx.lineTo(footX, footY);
+  ctx.stroke();
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.ellipse(footX + u * 0.12, footY, u * 0.2, u * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * Ombrage latéral du torse : le dégradé est tracé dans le repère du joueur, il ne dépend donc
+ * que de la taille u (fixe tant que le zoom ne change pas) et se garde d'une image à l'autre.
+ */
+const torso = { ctx: null as CanvasRenderingContext2D | null, u: -1, grad: null as CanvasGradient | null };
+function torsoShade(ctx: CanvasRenderingContext2D, u: number): CanvasGradient {
+  if (torso.grad && torso.ctx === ctx && torso.u === u) return torso.grad;
+  const g = ctx.createLinearGradient(-u * 0.42, 0, u * 0.42, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0.18)');
+  g.addColorStop(1, 'rgba(0,0,0,0.25)');
+  torso.ctx = ctx;
+  torso.u = u;
+  torso.grad = g;
+  return g;
+}
+
+let numberFontU = -1;
+let numberFontStr = '';
+/** Police du numéro dans le dos (chaîne gardée tant que la taille ne change pas). */
+function numberFont(u: number): string {
+  if (u !== numberFontU) {
+    numberFontU = u;
+    numberFontStr = `800 ${u * 0.48}px "Barlow Condensed", sans-serif`;
+  }
+  return numberFontStr;
 }
 
 function arm(ctx: CanvasRenderingContext2D, u: number, shoulderY: number, a: number, sleeve: string, skin: string, gk: boolean): void {

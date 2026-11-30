@@ -180,6 +180,19 @@ export interface SlotSummary {
   playTime: number;
 }
 
+/**
+ * Incident de sauvegarde à signaler au joueur : copie de secours restaurée en silence
+ * pendant la lecture des résumés, ou emplacement illisible (affiché vide sinon).
+ */
+export interface SlotIssue {
+  slot: number;
+  kind: 'restored' | 'unreadable';
+  /** Raison technique (emplacement illisible). */
+  error?: string;
+  /** Le joueur a déjà fermé le bandeau qui le signalait. */
+  seen: boolean;
+}
+
 function summaryOf(slot: number, data: SaveData): SlotSummary {
   const c = data.career;
   const club = c.clubs[c.clubId]!;
@@ -196,12 +209,29 @@ export class SaveStore {
   private summaryCache: (SlotSummary | null)[] | null = null;
   /** Nombre de décodages d'emplacements faits pour les résumés (tests, mesure). */
   summaryLoads = 0;
+  /** Incidents par emplacement, effacés quand l'emplacement est réécrit ou vidé. */
+  private issues = new Map<number, SlotIssue>();
 
   constructor(private kv: KV) {}
 
   /** Oublie les résumés en cache (stockage modifié hors de ce SaveStore). */
   invalidate(): void {
     this.summaryCache = null;
+    // Un emplacement illisible a pu être réparé ailleurs : il sera réévalué à la relecture.
+    for (const [slot, i] of this.issues) if (i.kind === 'unreadable') this.issues.delete(slot);
+  }
+
+  /** Incidents connus, triés par emplacement (copie : l'appelant ne modifie pas l'état). */
+  slotIssues(): SlotIssue[] {
+    return [...this.issues.values()].sort((a, b) => a.slot - b.slot).map((i) => ({ ...i }));
+  }
+
+  /** Le joueur a lu le bandeau : les restaurations sont oubliées, les emplacements illisibles restent marqués. */
+  acknowledgeIssues(): void {
+    for (const [slot, i] of this.issues) {
+      if (i.kind === 'restored') this.issues.delete(slot);
+      else i.seen = true;
+    }
   }
 
   private setSummary(slot: number, s: SlotSummary | null): void {
@@ -218,6 +248,7 @@ export class SaveStore {
       if (prev && isIntact(prev)) this.kv.setItem(bakKey(slot), prev);
       this.kv.setItem(key(slot), text);
       this.setSummary(slot, summaryOf(slot, data));
+      this.issues.delete(slot);
       return true;
     } catch {
       // État du stockage incertain (écriture partielle possible) : on relira.
@@ -243,12 +274,15 @@ export class SaveStore {
             /* stockage en lecture seule : on garde au moins la partie en mémoire */
           }
           this.setSummary(slot, summaryOf(slot, data));
+          this.issues.set(slot, { slot, kind: 'restored', seen: false });
           return { data, restored: true };
         } catch {
           /* copie de secours aussi illisible */
         }
       }
-      return { data: null, restored: false, error: (e as Error).message };
+      const error = (e as Error).message;
+      if (this.issues.get(slot)?.kind !== 'unreadable') this.issues.set(slot, { slot, kind: 'unreadable', error, seen: false });
+      return { data: null, restored: false, error };
     }
   }
 
@@ -266,6 +300,7 @@ export class SaveStore {
       this.kv.removeItem(key(slot));
       this.kv.removeItem(bakKey(slot));
       this.setSummary(slot, null);
+      this.issues.delete(slot);
     } catch {
       /* rien à effacer si le stockage est inaccessible ; on relira son état réel */
       this.invalidate();
