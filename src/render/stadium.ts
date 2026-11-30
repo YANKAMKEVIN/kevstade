@@ -1,5 +1,6 @@
 import { HALF_L, HALF_W } from '../match/constants';
 import { TILT, ZK, sx, sy, type Camera } from './camera';
+import { rngValue } from '../core/rng';
 import { mulberry, shade } from './pitch';
 import type { StadiumTheme } from './theme';
 
@@ -44,18 +45,42 @@ export function buildCrowd(theme: StadiumTheme, home: string, away: string): HTM
   return c;
 }
 
-export function drawSky(ctx: CanvasRenderingContext2D, cam: Camera, theme: StadiumTheme, t: number): void {
-  const g = ctx.createLinearGradient(0, 0, 0, cam.h);
+/**
+ * Rendu sans allocation par image : dégradé du ciel et halos des projecteurs gardés en cache,
+ * positions des étoiles tirées une fois, flashs de la foule tirés avec un générateur réutilisé
+ * (mêmes nombres que mulberry, donc la même image au pixel près).
+ */
+const sky = { ctx: null as CanvasRenderingContext2D | null, h: -1, top: '', bottom: '', grad: null as CanvasGradient | null };
+let stars: Float64Array | null = null;
+let rs = 0;
+/** Tirage suivant du générateur partagé (mulberry32, comme `mulberry(graine)`). */
+function flashRnd(): number {
+  rs = (rs + 0x6d2b79f5) >>> 0;
+  return rngValue(rs);
+}
+
+function skyGradient(ctx: CanvasRenderingContext2D, h: number, theme: StadiumTheme): CanvasGradient {
+  if (sky.grad && sky.ctx === ctx && sky.h === h && sky.top === theme.sky[0] && sky.bottom === theme.sky[1]) return sky.grad;
+  const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, theme.sky[0]);
   g.addColorStop(1, theme.sky[1]);
-  ctx.fillStyle = g;
+  Object.assign(sky, { ctx, h, top: theme.sky[0], bottom: theme.sky[1], grad: g });
+  return g;
+}
+
+export function drawSky(ctx: CanvasRenderingContext2D, cam: Camera, theme: StadiumTheme, t: number): void {
+  ctx.fillStyle = skyGradient(ctx, cam.h, theme);
   ctx.fillRect(0, 0, cam.w, cam.h);
   if (theme.id === 'etoiles' || theme.lights > 0.8) {
-    const rnd = mulberry(3);
+    if (!stars) {
+      const r = mulberry(3);
+      stars = new Float64Array(180);
+      for (let i = 0; i < stars.length; i++) stars[i] = r();
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     for (let i = 0; i < 90; i++) {
-      const x = rnd() * cam.w;
-      const y = rnd() * cam.h * 0.4;
+      const x = stars[i * 2]! * cam.w;
+      const y = stars[i * 2 + 1]! * cam.h * 0.4;
       const tw = 0.5 + 0.5 * Math.sin(t * 2 + i);
       ctx.globalAlpha = 0.3 + tw * 0.6;
       ctx.fillRect(x, y, 1.5, 1.5);
@@ -87,7 +112,7 @@ export function drawStand(ctx: CanvasRenderingContext2D, cam: Camera, theme: Sta
       const px = sx(cam, x);
       if (px < -50 || px > cam.w + 50) continue;
       const glow = ctx.createRadialGradient(px, top, 0, px, top, cam.s * 4);
-      glow.addColorStop(0, `rgba(255,250,225,${0.8 * theme.lights})`);
+      glow.addColorStop(0, glowColor(theme.lights));
       glow.addColorStop(1, 'rgba(255,250,225,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(px - cam.s * 4, top - cam.s * 4, cam.s * 8, cam.s * 8);
@@ -97,15 +122,31 @@ export function drawStand(ctx: CanvasRenderingContext2D, cam: Camera, theme: Sta
   }
   // Flashs d'appareils photo dans la foule.
   if (theme.crowdDensity > 0.5) {
-    const rnd = mulberry(Math.floor(t * 8));
+    rs = Math.floor(t * 8) >>> 0;
     for (let i = 0; i < 3 + excite * 20; i++) {
-      const x = rnd() * cam.w;
-      const y = top + rnd() * ROWS * perRow;
+      const x = flashRnd() * cam.w;
+      const y = top + flashRnd() * ROWS * perRow;
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.fillRect(x, y, 2, 2);
     }
   }
 }
+
+let glowKey = -1;
+let glowStr = '';
+/** Couleur du cœur des halos (une chaîne par intensité, pas une par projecteur et par image). */
+function glowColor(lights: number): string {
+  if (lights !== glowKey) {
+    glowKey = lights;
+    glowStr = `rgba(255,250,225,${0.8 * lights})`;
+  }
+  return glowStr;
+}
+
+/** Texte défilant (panneaux LED) : uniquement des messages du jeu, aucune marque. */
+const BOARD_MSGS = ['LIGUE ÉCLAIR', '⚡', 'ALLEZ !', '⚡', 'FAIR-PLAY', '⚡'] as const;
+let boardFontSize = -1;
+let boardFont = '';
 
 /** Panneaux le long des lignes de touche (fond ou premier plan). */
 export function drawBoards(ctx: CanvasRenderingContext2D, cam: Camera, theme: StadiumTheme, side: 'far' | 'near', t: number): void {
@@ -117,21 +158,23 @@ export function drawBoards(ctx: CanvasRenderingContext2D, cam: Camera, theme: St
   const bot = sy(cam, y, 0);
   ctx.fillStyle = theme.boards[0];
   ctx.fillRect(x0, top, x1 - x0, bot - top);
-  // Texte défilant (panneaux LED) : uniquement des messages du jeu, aucune marque.
-  const msgs = ['LIGUE ÉCLAIR', '⚡', 'ALLEZ !', '⚡', 'FAIR-PLAY', '⚡'];
   ctx.save();
   ctx.beginPath();
   ctx.rect(x0, top, x1 - x0, bot - top);
   ctx.clip();
   const size = Math.max(8, (bot - top) * 0.7);
-  ctx.font = `700 ${size}px "Bebas Neue", Impact, sans-serif`;
+  if (size !== boardFontSize) {
+    boardFontSize = size;
+    boardFont = `700 ${size}px "Bebas Neue", Impact, sans-serif`;
+  }
+  ctx.font = boardFont;
   ctx.textBaseline = 'middle';
   const span = 16 * cam.s;
   const off = side === 'far' ? (t * 40) % span : -(t * 40) % span;
   let i = 0;
   for (let x = x0 - span + off; x < x1 + span; x += span / 3, i++) {
     ctx.fillStyle = i % 2 ? theme.boards[1] : '#f5efe0';
-    ctx.fillText(msgs[i % msgs.length]!, x, (top + bot) / 2);
+    ctx.fillText(BOARD_MSGS[i % BOARD_MSGS.length]!, x, (top + bot) / 2);
   }
   ctx.restore();
   ctx.fillStyle = 'rgba(255,255,255,0.15)';
