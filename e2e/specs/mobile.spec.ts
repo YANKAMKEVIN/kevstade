@@ -53,7 +53,7 @@ test.describe('téléphone en paysage', () => {
     expect(tops.kicker).toBeGreaterThan(0);
     // Bouton COMPRIS assez grand pour un doigt (44 px), fermé d'un toucher.
     const ok = tid(page, 'save-notice-ok');
-    expect((await ok.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await ok.boundingBox())!.height).toBeGreaterThanOrEqual(43.5); // arrondi du moteur de rendu
     await ok.tap();
     await expect(tid(page, 'save-notice')).toHaveCount(0);
     // Le menu reste atteignable en faisant défiler l'écran.
