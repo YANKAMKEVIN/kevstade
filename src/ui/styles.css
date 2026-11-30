@@ -235,8 +235,10 @@ textarea.export { width: 100%; height: 90px; background: rgba(0,0,0,.3); color: 
 .btn:focus-visible { box-shadow: inset 0 0 0 3px var(--turquoise), 0 0 0 0 transparent; }
 .btn--turq:focus-visible { box-shadow: inset 0 0 0 3px var(--creme); }
 button:not(.btn):focus-visible, .card:focus-visible, [data-act]:not(.btn):focus-visible { outline: 3px solid var(--turquoise); outline-offset: 2px; }
-/* Cibles tactiles : sélecteurs et puces de 44 px au doigt. */
+/* Cibles tactiles : boutons, sélecteurs, puces et curseurs de 44 px au doigt. */
 @media (pointer: coarse) {
-  .seg button { min-height: 44px; padding: 8px 14px; }
-  button.chip { min-height: 44px; }
+  .btn--small { min-height: 44px; }
+  .seg button { min-height: 44px; min-width: 44px; padding: 8px 14px; }
+  button.chip { min-height: 44px; min-width: 44px; justify-content: center; }
+  input[type='range'] { height: 44px; }
 }

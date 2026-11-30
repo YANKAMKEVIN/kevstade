@@ -16,7 +16,8 @@ import { registerTitle, showOptions, showTitle } from './ui/screens/title';
 import { showFriendly } from './ui/screens/friendly';
 import { userFixture } from './career/season';
 import { initNatif } from './native/natif';
-import { BOUTONS_RETOUR, type ActionRetour, type EtatRetour } from './native/retour';
+import { BOUTONS_RETOUR, actionRetour, type ActionRetour, type EtatRetour } from './native/retour';
+import { installMenuNav } from './game/menuNav';
 
 const app = new App(document.getElementById('ui')!);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -86,28 +87,42 @@ const boutonRetour = (): HTMLElement | null => {
   return null;
 };
 
+const etatRetour = (): EtatRetour => ({
+  ecran: document.body.dataset.screen ?? 'title',
+  pause: runner?.isPaused ?? false,
+  fini: runner?.state.phase === 'fulltime',
+  onglet: app.tab,
+  bouton: !!boutonRetour(),
+});
+
+function retour(a: Exclude<ActionRetour, 'quitter'>): void {
+  if (a === 'pause' || a === 'reprendre') runner?.setPaused(a === 'pause');
+  else if (a === 'accueil') app.root.querySelector<HTMLElement>('[data-act=tab][data-tab=accueil]')?.click();
+  else if (a === 'menu') app.root.querySelector<HTMLElement>('[data-act=hub-quit]')?.click();
+  else if (a === 'hub') openHub();
+  else if (a === 'bouton') boutonRetour()?.click();
+  else if (a === 'titre') showTitle(app);
+}
+
 // Appli Android : bouton retour et mise en arrière-plan (sans effet dans le navigateur).
 initNatif({
-  etatRetour: (): EtatRetour => ({
-    ecran: document.body.dataset.screen ?? 'title',
-    pause: runner?.isPaused ?? false,
-    fini: runner?.state.phase === 'fulltime',
-    onglet: app.tab,
-    bouton: !!boutonRetour(),
-  }),
-  retour: (a: Exclude<ActionRetour, 'quitter'>) => {
-    if (a === 'pause' || a === 'reprendre') runner?.setPaused(a === 'pause');
-    else if (a === 'accueil') app.root.querySelector<HTMLElement>('[data-act=tab][data-tab=accueil]')?.click();
-    else if (a === 'menu') app.root.querySelector<HTMLElement>('[data-act=hub-quit]')?.click();
-    else if (a === 'hub') openHub();
-    else if (a === 'bouton') boutonRetour()?.click();
-    else if (a === 'titre') showTitle(app);
-  },
+  etatRetour,
+  retour,
   veille: (active: boolean) => {
     app.sound.setHidden(active);
     if (!active) return;
     runner?.setPaused(true);
     if (app.save) app.persist();
+  },
+});
+
+// Clavier et manette dans les menus : Échap ou B suivent la même règle que le bouton retour du
+// téléphone (au titre, rien : on ne quitte pas une page web).
+installMenuNav(app, {
+  runner: () => runner,
+  back: () => {
+    const a = actionRetour(etatRetour());
+    if (a !== 'quitter') retour(a);
   },
 });
 

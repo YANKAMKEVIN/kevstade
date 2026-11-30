@@ -13,6 +13,9 @@ Football arcade **5 contre 5 en arène** (TypeScript + Canvas) avec un **mode ca
 | Lob | L | Y | LOB |
 | Sprint | Maj | gâchettes / LB RB | SPRINT |
 | Pause | Échap / P | Start | ❚❚ |
+| Menus | flèches · Entrée · Échap ou Retour arrière (retour) | croix ou stick · A · B (retour) | toucher |
+
+Dans les menus, le bouton qui avait le focus est retrouvé en revenant sur un écran, et la pause garde Tab pour elle. Échap et B suivent la même règle que le bouton retour du téléphone (au titre, ils ne font rien). En plein match, B reste le tir : seul Start met en pause.
 
 La jauge **Éclair** se remplit en jouant (passes réussies, tirs cadrés, arrêts). Pleine, le prochain tir devient une frappe Éclair quasi imparable.
 
@@ -74,14 +77,14 @@ src/game      application et déroulé des matchs
 npm ci
 npm run ci     # types + lint + tests + build + tests navigateur + parcours du bot
 ```
-- **268 tests** Vitest (21 fichiers) :
+- **291 tests** Vitest (23 fichiers) :
   - moteur de match : physique du ballon (gravité, frottements, rebonds, poteaux, filets), règles (buts, c.s.c., périodes, but en or, tirs au but), IA et gardiens, déterminisme ;
   - carrière : une saison entière simulée en headless avec vérification du monde après chaque rendez-vous, mercato, progression, calendrier, finances, succès, deux saisons jouées avec le vrai moteur ;
   - sauvegarde : version, migrations, somme de contrôle, copie de secours, JSON corrompu, stockage indisponible, réglages abîmés, résumés des emplacements en cache (tenus à jour après sauvegarde, effacement, import, restauration, autre onglet), incidents signalés au joueur (copie de secours restaurée, emplacement illisible) ;
   - empreinte de simulation : une saison entière jouée avec le vrai moteur (dont des matchs à la manette scriptée) doit donner exactement le même résultat, au bit près — garde-fou de toute optimisation du moteur ;
   - mercato IA : tests de propriété sur 3 saisons et 3 graines (bot qui achète, vend, libère) : effectifs entre 5 et 14, budgets jamais négatifs, chaque joueur dans un seul effectif ;
-  - entrées : clavier, manette et tactile fusionnés.
-- **Tests navigateur Playwright** (`e2e/specs`, `npm run e2e:specs`, 33 cas) : smoke (titre, sauvegarde corrompue, secours, stockage bloqué), traversée de tous les écrans, match en direct avec pause et pause automatique quand l’onglet est caché, téléphone en paysage (tactile, ratio de pixels plafonné à 2, cibles de 44 px, titre jamais coupé), titre sans relecture des emplacements et mis à jour par un autre onglet, bandeau des incidents de sauvegarde (accessible, fermé au clavier ou au doigt), clavier (focus visible, pause et reprise sans tir parasite).
+  - entrées : clavier, manette et tactile fusionnés ; manette dans les menus (appuis, répétition, zone morte du stick), choix du bouton voisin par direction, appuis des menus jamais transmis au match.
+- **Tests navigateur Playwright** (`e2e/specs`, `npm run e2e:specs`, 43 cas) : smoke (titre, sauvegarde corrompue, secours, stockage bloqué), traversée de tous les écrans, match en direct avec pause et pause automatique quand l’onglet est caché, téléphone en paysage (tactile, ratio de pixels plafonné à 2, cibles de 44 px, titre jamais coupé), titre sans relecture des emplacements et mis à jour par un autre onglet, bandeau des incidents de sauvegarde (accessible, fermé au clavier ou au doigt), clavier (focus visible, flèches et Échap dans les menus, focus gardé, Tab tenu dans la pause, pause et reprise sans tir parasite, Entrée tenue sans effet sur l'écran suivant), manette simulée (menus, carrière, options et pause au pad), chaque bouton de chaque écran à 44 px au doigt.
 - **Mesure de performance** (`perf.spec.ts`, `mobile-perf.spec.ts`) : un match IA contre IA à vitesse réelle ; coût de chaque image mesuré dans le jeu (`window.__kevstade.perf()`), images/s et octets alloués par image (tas V8). Sur ordinateur et sur iPhone 13 simulé avec processeur ralenti ×4, avec des seuils larges.
 - **Captures de référence de l’interface** (`visual-ui.spec.ts`) : 15 écrans (titre, bandeau, aide, options, emplacements, nouvelle carrière, six onglets du hub, match amical, pause, résultat) avec carrière et horloge déterministes.
 - **Captures de référence du rendu Canvas** (`e2e/specs/visual.spec.ts`) : quatre scènes de match figées (graine fixe, pas de temps fixe) servies par `scenes.html`, comparées à `e2e/specs/__screenshots__` avec une petite tolérance d’anticrénelage. Après un changement visuel voulu : `npm run e2e:visual:update`, puis relire les images.
@@ -95,3 +98,8 @@ npm run ci     # types + lint + tests + build + tests navigateur + parcours du b
 - Boucle de match sans allocation par image : particules compactées en place, tri en profondeur et traînée du ballon recyclés, HUD mis à jour seulement quand il change, couleurs ombrées mises en cache.
 - Rendu : ~40 Ko alloués par image de match (58 Ko avant la passe 3 : buts, ciel, halos, joueurs dessinés sans objets temporaires) ; le reste vient surtout des nombres passés au canvas.
 - Moteur et entrées quasi sans allocation : 26,9 Ko alloués par pas de simulation avant, 1,7 Ko après (et 11,3 µs → 2,9 µs par pas) ; mesure : `npm run bench:alloc`.
+
+## À décider par Kevin
+- **Nombre de buts des matchs simulés** : un match IA contre IA joué entièrement par le moteur (« Simuler la fin du match », accéléré automatique) donne en moyenne 4,9 buts en 4 min, 7,3 en 6 min et 11,5 en 9 min (30 matchs par durée, deux équipes de niveau 60 ; jusqu'à 20 buts). Arcade assumé, ou à calmer ? L'équilibrage n'a pas été touché.
+- **Aide « Comment jouer »** : elle ne parle pas encore des menus au clavier et à la manette (flèches ou croix, Échap ou B pour revenir). Ajouter une ligne au tableau est un changement de texte du jeu.
+- **Numéro de version** : les menus à la manette arrivent sans changer la version (1.1.0), pour ne pas gêner la PR de l'appli iOS qui modifie aussi `package.json` ; l'APK « android-v1.1.0 » est alors remplacé à la fusion. Passer en 1.2.0 ?
