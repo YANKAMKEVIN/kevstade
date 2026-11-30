@@ -4,6 +4,7 @@ import { InputHub } from '../input/input';
 import { SaveStore, browserStorage, type SaveData, type Settings } from '../save/save';
 import { CREST_DEFS } from '../ui/crest';
 import { setScreen, toast } from '../ui/dom';
+import { preferredFocus, rememberFocus, restoreFocus, type FocusMemo } from '../ui/nav';
 
 export type Action = (el: HTMLElement, ev: Event) => void;
 
@@ -25,6 +26,13 @@ export class App {
   tab = 'accueil';
   /** Données temporaires d'écran (sélections, filtres). */
   ui: Record<string, unknown> = {};
+  /**
+   * Le joueur se sert du clavier ou de la manette (pas de la souris ni du doigt) : un écran
+   * redessiné garde alors son focus, et un nouvel écran focalise son action principale.
+   */
+  navMode = false;
+  /** Dernier élément focalisé de chaque écran quitté : y revenir le retrouve (Retour → même bouton). */
+  private lastFocus = new Map<string, FocusMemo>();
   /** Fonction de rendu de l'écran courant (pour rafraîchir). */
   private current: (() => void) | null = null;
 
@@ -77,15 +85,24 @@ export class App {
   show(screen: string, render: () => string): void {
     this.current = () => {
       const scrollers = [...this.root.querySelectorAll<HTMLElement>('.screen')].map((e) => e.scrollTop);
+      const memo = this.navMode ? rememberFocus(this.root) : null;
       this.root.innerHTML = render();
       setScreen(screen);
       const s = this.root.querySelector<HTMLElement>('.screen');
       if (s && scrollers[0] && document.body.dataset.screen === screen) s.scrollTop = scrollers[0];
+      if (memo) restoreFocus(this.root, memo);
     };
     const prev = document.body.dataset.screen;
+    const left = this.navMode ? rememberFocus(this.root) : null;
+    if (left && prev && prev !== screen) this.lastFocus.set(prev, left);
+    const memo = prev === screen ? left : (this.lastFocus.get(screen) ?? null);
     this.root.innerHTML = render();
     setScreen(screen);
     if (prev !== screen) this.root.querySelector<HTMLElement>('.screen')?.scrollTo(0, 0);
+    // Sans cela, le focus retombait sur la page à chaque écran : au clavier, tout recommençait au début.
+    if (!this.navMode || screen === 'match') return;
+    if (memo) restoreFocus(this.root, memo);
+    else preferredFocus(this.root)?.focus();
   }
 
   refresh(): void {
