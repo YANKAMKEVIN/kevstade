@@ -74,4 +74,47 @@ test.describe('téléphone en paysage', () => {
     await page.locator('[data-key="matchLength"][data-val="court"]').tap();
     await expect(page.locator('[data-key="matchLength"][data-val="court"]')).toHaveClass(/on/);
   });
+
+  test('cibles tactiles : chaque bouton de chaque écran fait au moins 44 px', async ({ page }) => {
+    // Avant : RETOUR, OPTIONS, MENU, ⚙, ACHETER, AMÉLIORER… faisaient 34 px de haut au doigt.
+    const petits = (ecran: string) =>
+      page.evaluate((nom) => {
+        const out: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('#ui button, #ui input, #ui [data-act]')) {
+          const r = el.getBoundingClientRect();
+          if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
+          if (Math.min(r.width, r.height) < 43.5) out.push(`${nom} : ${(el.textContent || el.dataset.act || el.tagName).trim().slice(0, 24)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+        }
+        return out;
+      }, ecran);
+    const trop: string[] = [];
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    trop.push(...(await petits('titre')));
+    for (const [bouton, ecran] of [['options', 'options'], ['help', 'help'], ['friendly', 'friendly']] as const) {
+      await tid(page, bouton).tap();
+      await waitScreen(page, ecran);
+      trop.push(...(await petits(ecran)));
+      await page.goto('/');
+      await waitScreen(page, 'title');
+    }
+    await tid(page, 'new-career').tap();
+    await waitScreen(page, 'slots');
+    trop.push(...(await petits('emplacements')));
+    await tid(page, 'slot-new-0').tap();
+    await waitScreen(page, 'new-career');
+    trop.push(...(await petits('nouvelle carrière')));
+    await tid(page, 'start-career').tap();
+    await waitScreen(page, 'hub');
+    for (const onglet of ['accueil', 'effectif', 'tactique', 'mercato', 'classement', 'coupes', 'club', 'palmares', 'messages']) {
+      await tid(page, `tab-${onglet}`).tap();
+      await expect(tid(page, `tab-${onglet}`)).toHaveClass(/on/);
+      trop.push(...(await petits(onglet)));
+    }
+    await tid(page, 'tab-accueil').tap();
+    await tid(page, 'play-match').tap();
+    await waitScreen(page, 'intro');
+    trop.push(...(await petits('avant-match')));
+    expect(trop).toEqual([]);
+  });
 });

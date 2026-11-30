@@ -61,4 +61,138 @@ test.describe('clavier', () => {
     const seg = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
     expect(seg).not.toBe('none');
   });
+
+  const focused = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      return { id: el.dataset.testid ?? el.dataset.act ?? el.tagName, visible: el.matches(':focus-visible') };
+    });
+
+  test('flèches entre les boutons, Échap revient sur le bouton d’où l’on venait', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    await page.keyboard.press('ArrowDown');
+    expect(await focused(page)).toEqual({ id: 'new-career', visible: true });
+    await page.keyboard.press('ArrowDown');
+    expect((await focused(page)).id).toBe('friendly');
+    await page.keyboard.press('Enter');
+    await waitScreen(page, 'friendly');
+    // Avant : le focus retombait sur la page et tout recommençait au premier Tab.
+    expect(await focused(page)).toEqual({ id: 'friendly-go', visible: true });
+    await page.keyboard.press('Escape');
+    await waitScreen(page, 'title');
+    expect(await focused(page)).toEqual({ id: 'friendly', visible: true });
+    // Retour arrière aussi, sauf dans un champ de texte.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    expect((await focused(page)).id).toBe('new-career');
+    await page.keyboard.press('Enter');
+    await waitScreen(page, 'slots');
+    await page.keyboard.press('Enter');
+    await waitScreen(page, 'new-career');
+    await page.locator('[data-testid=manager-name]').focus();
+    await page.keyboard.press('Backspace');
+    expect(await page.evaluate(() => document.body.dataset.screen)).toBe('new-career');
+    await page.locator('[data-testid=start-career]').focus();
+    await page.keyboard.press('Backspace');
+    await waitScreen(page, 'slots');
+    await page.keyboard.press('Escape');
+    await waitScreen(page, 'title');
+    // Au titre, Échap ne fait rien.
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => document.body.dataset.screen)).toBe('title');
+    expect(errors).toEqual([]);
+  });
+
+  test('changer un réglage au clavier garde le focus sur le bouton choisi', async ({ page }) => {
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    await tid(page, 'options').focus();
+    await page.keyboard.press('Enter');
+    await waitScreen(page, 'options');
+    await page.locator('[data-key="matchLength"][data-val="long"]').focus();
+    await page.keyboard.press('Enter');
+    const el = page.locator('[data-key="matchLength"][data-val="long"]');
+    await expect(el).toHaveClass(/on/);
+    await expect(el).toBeFocused();
+    // Les flèches gauche et droite restent au curseur de volume.
+    await page.locator('[data-key="music"]').focus();
+    const avant = await page.locator('[data-key="music"]').inputValue();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('[data-key="music"]')).toBeFocused();
+    expect(Number(await page.locator('[data-key="music"]').inputValue())).toBeGreaterThan(Number(avant));
+  });
+
+  test('Tab et Maj+Tab restent dans la fenêtre de pause', async ({ page }) => {
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    await tid(page, 'friendly').click();
+    await tid(page, 'friendly-go').click();
+    await waitScreen(page, 'match');
+    await page.keyboard.press('Escape');
+    await expect(tid(page, 'resume')).toBeFocused();
+    const seen = new Set<string>();
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      seen.add(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid ?? 'dehors'));
+    }
+    await page.keyboard.press('Shift+Tab');
+    seen.add(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid ?? 'dehors'));
+    expect([...seen].sort()).toEqual(['resume', 'sim-rest']);
+    // Les flèches aussi restent dans la fenêtre.
+    await tid(page, 'resume').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(tid(page, 'sim-rest')).toBeFocused();
+  });
+
+  test('ce qu’on tape dans les menus ne met pas le match en pause au coup d’envoi', async ({ page }) => {
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    // Échap au titre (sans effet), puis match rapide.
+    await page.keyboard.press('Escape');
+    await tid(page, 'friendly').click();
+    await tid(page, 'friendly-go').click();
+    await waitScreen(page, 'match');
+    await page.waitForTimeout(300);
+    expect(await paused(page)).toBe(false);
+    // Entraîneur « Pierre » : le P tapé dans le champ mettait le premier match en pause.
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    await tid(page, 'new-career').click();
+    await tid(page, 'slot-new-0').click();
+    await waitScreen(page, 'new-career');
+    await page.locator('[data-testid=manager-name]').fill('');
+    await page.locator('[data-testid=manager-name]').pressSequentially('Pierre');
+    await tid(page, 'start-career').click();
+    await waitScreen(page, 'hub');
+    await tid(page, 'play-match').click();
+    await waitScreen(page, 'intro');
+    await tid(page, 'kickoff').click();
+    await waitScreen(page, 'match');
+    await page.waitForTimeout(300);
+    expect(await paused(page)).toBe(false);
+    expect(await hooks(page, (h) => h.career()?.season)).toBe(1);
+  });
+
+  test('Entrée tenue (tir chargé) à la fin du match ne saute pas l’écran du résultat', async ({ page }) => {
+    await page.goto('/');
+    await waitScreen(page, 'title');
+    await tid(page, 'friendly').click();
+    await tid(page, 'friendly-go').click();
+    await waitScreen(page, 'match');
+    await page.keyboard.down('Enter');
+    await hooks(page, (h) => h.simulateRest());
+    await waitScreen(page, 'result');
+    // Le focus est sur REJOUER : la répétition de la touche tenue ne doit pas le valider.
+    await expect(page.locator('[data-act="f-go"]')).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => document.body.dataset.screen)).toBe('result');
+    // Un nouvel appui, lui, valide.
+    await page.keyboard.press('Enter');
+    await waitScreen(page, 'match');
+  });
 });
