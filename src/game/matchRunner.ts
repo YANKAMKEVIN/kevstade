@@ -5,6 +5,7 @@ import { MatchRenderer } from '../render/renderer';
 import type { StadiumTheme } from '../render/theme';
 import { isTouchDevice, mountTouchControls } from '../input/touch';
 import { esc } from '../ui/dom';
+import { FrameStats } from './frameStats';
 import type { App } from './app';
 
 export interface MatchSetupOpts {
@@ -39,6 +40,10 @@ export class MatchRunner {
   auto = false;
   timeScale = 1;
   private hud: Record<string, HTMLElement> = {};
+  /** Coût de chaque image (simulation + rendu + HUD), lu par les tests de performance. */
+  readonly stats = new FrameStats();
+  /** Qualité réduite par la qualité automatique (téléphone qui peine). */
+  degraded = false;
 
   constructor(
     private app: App,
@@ -129,6 +134,7 @@ export class MatchRunner {
 
   private frame(t: number): void {
     if (this.ended) return;
+    const t0 = performance.now();
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
     this.trackFps(dt);
@@ -151,6 +157,7 @@ export class MatchRunner {
       this.bannerTimer += dt;
       if (this.bannerTimer > 1.6 || this.timeScale > 1) this.finish();
     }
+    this.stats.record(performance.now() - t0);
     this.raf = requestAnimationFrame(this.tick);
   }
 
@@ -165,6 +172,7 @@ export class MatchRunner {
       this.lowFps = fps < 45 ? this.lowFps + 1 : 0;
       if (this.lowFps >= 2) {
         this.renderer.setQuality(1);
+        this.degraded = true;
         this.lowFps = -100;
       }
     }

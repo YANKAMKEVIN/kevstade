@@ -29,8 +29,8 @@ export default defineConfig({
     launchOptions: executablePath ? { executablePath } : {},
   },
   projects: [
-    { name: 'bureau', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, testIgnore: /mobile\.spec\.ts/ },
-    { name: 'mobile', use: { ...devices['iPhone 13 landscape'], defaultBrowserType: 'chromium' }, testMatch: /mobile\.spec\.ts/ },
+    { name: 'bureau', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, testIgnore: /mobile.*\.spec\.ts/ },
+    { name: 'mobile', use: { ...devices['iPhone 13 landscape'], defaultBrowserType: 'chromium' }, testMatch: /mobile.*\.spec\.ts/ },
   ],
   webServer: {
     command: `npx vite preview --port ${PORT} --strictPort`,
