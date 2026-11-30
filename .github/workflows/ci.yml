@@ -36,12 +36,6 @@ jobs:
         run: npm run build
       - name: Navigateur Chromium
         run: npx playwright install --with-deps chromium
-      - name: TEMPORAIRE captures de l'interface sous le Chromium de la CI
-        run: |
-          npx playwright test visual-ui --project=bureau --update-snapshots --trace off || true
-          for f in e2e/specs/__screenshots__/ui-*.png; do n=$(basename "$f"); base64 -w 3000 "$f" | sed "s/^/@@B64 $n /"; done
-        env:
-          CI: true
       - name: Tests navigateur Playwright (smoke, traversée des écrans, mobile)
         run: npm run e2e:specs
         env:

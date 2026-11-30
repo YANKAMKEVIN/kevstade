@@ -6,7 +6,9 @@ import { hooks, tid, waitScreen, watchErrors } from './helpers';
  * onglets du hub, options, aide, avant-match, pause, résultat. Carrière rendue déterministe :
  * hasard du navigateur remplacé par un générateur à graine fixe, horloge figée.
  * Le canvas du match est caché (visual-ui.css) : il a ses propres captures dans visual.spec.ts.
- * Mise à jour volontaire : npm run e2e:visual:update (puis relire les images).
+ * Références produites par le Chromium de la CI (Playwright 1.65) : la mise en page du texte des
+ * tableaux varie d'une version de Chromium à l'autre (~3 % des pixels). Mise à jour volontaire :
+ * npm run e2e:visual:update avec le même Chromium (puis relire les images).
  */
 async function deterministic(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-06-01T12:00:00Z'));
