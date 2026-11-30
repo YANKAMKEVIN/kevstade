@@ -15,16 +15,22 @@ export class InputHub {
   /** Entrée fusionnée, réécrite à chaque lecture (aucune allocation par image). */
   private out: PadInput = { mx: 0, my: 0, shoot: false, pass: false, lob: false, sprint: false };
   private pad: PadInput = { mx: 0, my: 0, shoot: false, pass: false, lob: false, sprint: false };
+  /** Boutons de manette ignorés jusqu'à leur relâchement (voir reset). */
+  private padMuted = false;
   /** Source des manettes (remplaçable dans les tests). */
   getPads: () => ArrayLike<Gamepad | null> = defaultPads;
 
   constructor(target: Window = window) {
     target.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
+      // Ce qu'on tape dans un champ (nom de l'entraîneur, texte d'import) n'est pas une commande.
+      if (e.repeat || isEditable(e.target)) return;
       this.keys.add(e.code);
-      this.pressed.push(e.code);
       this.lastDevice = 'clavier';
-      if (SCROLL_KEYS.has(e.code) && document.body.dataset.screen === 'match') e.preventDefault();
+      if (document.body.dataset.screen !== 'match') return;
+      // Les appuis ponctuels ne comptent qu'en match : avant, un Échap ou un P tapé dans les menus
+      // (« Pierre » comme nom d'entraîneur) attendait dans la file et mettait en pause dès le coup d'envoi.
+      this.pressed.push(e.code);
+      if (SCROLL_KEYS.has(e.code)) e.preventDefault();
     });
     target.addEventListener('keyup', (e) => this.keys.delete(e.code));
     target.addEventListener('blur', () => this.keys.clear());
@@ -58,6 +64,10 @@ export class InputHub {
     out.lob = k.has('KeyL');
     out.sprint = k.has('ShiftLeft') || k.has('ShiftRight');
     const pad = readGamepadInto(this.pad, this.getPads());
+    if (pad && this.padMuted) {
+      if (pad.shoot || pad.pass || pad.lob) pad.shoot = pad.pass = pad.lob = false;
+      else this.padMuted = false;
+    }
     if (pad) {
       if (hypot(pad.mx, pad.my) > 0.2 || pad.shoot || pad.pass || pad.lob) this.lastDevice = 'manette';
       merge(out, pad);
@@ -72,8 +82,15 @@ export class InputHub {
     return out;
   }
 
+  /**
+   * Oublie touches tenues et appuis en attente (coup d'envoi, pause, reprise). Les boutons de la
+   * manette encore enfoncés sont ignorés jusqu'à leur relâchement : le A qui valide REPRENDRE ne
+   * doit pas devenir une passe.
+   */
   reset(): void {
     this.keys.clear();
+    this.pressed.length = 0;
+    this.padMuted = true;
     const t = this.touch;
     t.mx = 0;
     t.my = 0;
@@ -82,6 +99,15 @@ export class InputHub {
     t.lob = false;
     t.sprint = false;
   }
+}
+
+/** Vrai pour un champ où l'on écrit (les touches y sont du texte, pas des commandes). */
+export function isEditable(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === 'TEXTAREA') return true;
+  return el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes((el as HTMLInputElement).type);
 }
 
 const EMPTY_PADS: ArrayLike<Gamepad | null> = Object.freeze([]);

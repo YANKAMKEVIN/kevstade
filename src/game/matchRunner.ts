@@ -65,6 +65,8 @@ export class MatchRunner {
   start(): void {
     const s = this.state;
     const [a, b] = s.teams;
+    // Rien de ce qui a été appuyé dans les menus (ni le A ou l'Entrée du coup d'envoi) ne passe au match.
+    this.app.input.reset();
     this.app.sound.stopMusic();
     this.app.show('match', () => `
       <div class="hud" data-testid="hud">
