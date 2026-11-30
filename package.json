@@ -1,6 +1,6 @@
 {
   "name": "kevstade",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Ligue Éclair — football arcade 5 contre 5 avec carrière longue durée",
   "type": "module",
@@ -20,12 +20,15 @@
     "mobile:sync": "npm run build && node mobile/check-dist.mjs && cap sync android",
     "mobile:icones": "node mobile/icones.mjs",
     "mobile:apk": "npm run mobile:sync && cd android && ./gradlew --no-daemon assembleRelease",
-    "mobile:test": "node e2e/android.mjs"
+    "mobile:test": "node e2e/android.mjs",
+    "mobile:ios": "npm run build && node mobile/check-dist.mjs && cap sync ios && node mobile/ios.mjs",
+    "mobile:icones-ios": "node mobile/icones-ios.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "@fontsource/barlow": "^5.1.0",
     "@fontsource/barlow-condensed": "^5.1.0",
     "@fontsource/bebas-neue": "^5.1.0"
