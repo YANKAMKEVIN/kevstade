@@ -16,6 +16,8 @@ import { crestSvg } from '../crest';
 import { esc, ordinal, toast } from '../dom';
 import { clubCell } from '../fmt';
 import { trophySvg } from './honours';
+import { careerNext, reportFromMatch, verdictOf, type MatchReport } from '../../game/praise';
+import { nextLine, verdictHead } from '../verdict';
 
 export interface MatchHooks {
   openHub: () => void;
@@ -120,8 +122,23 @@ export function showResult(app: App, out: EventOutcome, s: MatchState | null): v
   const weAreHome = f.home === st.clubId;
   const gf = weAreHome ? f.hg : f.ag;
   const ga = weAreHome ? f.ag : f.hg;
-  const won = gf > ga || (gf === ga && !!f.pens && (weAreHome ? f.pens[0] > f.pens[1] : f.pens[1] > f.pens[0]));
-  const verdict = won ? 'VICTOIRE' : gf === ga ? 'MATCH NUL' : 'DÉFAITE';
+  const opp = weAreHome ? away : home;
+  const report: MatchReport = s
+    ? reportFromMatch(s, 0, opp.name)
+    : {
+        gf,
+        ga,
+        pens: f.pens ? (weAreHome ? [f.pens[0], f.pens[1]] : [f.pens[1], f.pens[0]]) : null,
+        goals: [...f.scorers].sort((x, y) => x.minute - y.minute).map((x) => ({ mine: x.clubId === st.clubId, scorer: st.players[x.playerId] ? fullName(st.players[x.playerId]!) : '', eclair: false })),
+        stats: null,
+        opponent: opp.name,
+      };
+  const won = verdictOf(report) === 'victoire';
+  const head = verdictHead(s?.config.seed ?? st.season * 31 + f.round, report);
+  const nextEv = currentEvent(st);
+  const nextFx = nextEv ? userFixture(st) : null;
+  const nextOpp = nextFx ? st.clubs[nextFx.home === st.clubId ? nextFx.away : nextFx.home] : undefined;
+  const next = careerNext(nextEv ? `${nextEv.label}${nextOpp ? ` contre ${nextOpp.name}` : ''}` : null);
   const side = (clubId: string): string => f.scorers.filter((x) => x.clubId === clubId).map((x) => `${esc(st.players[x.playerId] ? fullName(st.players[x.playerId]!) : '?')} ${x.minute}'`).join('<br>');
   const others = eventFixtures(st, out.event).filter((x) => x !== f).slice(0, 8);
   const statsHtml = s
@@ -130,7 +147,7 @@ export function showResult(app: App, out: EventOutcome, s: MatchState | null): v
         const A = s.stats[ia]!;
         const B = s.stats[1 - ia]!;
         const pt = A.possessionTime + B.possessionTime || 1;
-        return `<div class="panel" style="max-width:520px;width:100%;margin:0 auto;display:grid;gap:8px">
+        return `<div class="panel enfile" style="--i:3;max-width:520px;width:100%;margin:0 auto;display:grid;gap:8px">
           ${statRow('Possession', Math.round((A.possessionTime / pt) * 100), Math.round((B.possessionTime / pt) * 100), (v) => `${v}%`)}
           ${statRow('Tirs', A.shots, B.shots)}${statRow('Cadrés', A.onTarget, B.onTarget)}${statRow('Passes', A.passes, B.passes)}${statRow('Tacles réussis', A.tackles, B.tackles)}${statRow('Arrêts', A.saves, B.saves)}</div>`;
       })()
@@ -139,22 +156,24 @@ export function showResult(app: App, out: EventOutcome, s: MatchState | null): v
   app.show('result', () => `
     <section class="screen versus" style="${artBg(won ? 'trophees' : 'vestiaire', 0.6)};justify-content:flex-start;padding-top:28px" data-testid="result">
       <div class="chip chip--jaune" style="font-family:var(--titre);font-size:18px;letter-spacing:2px">${esc(out.event.label)}</div>
-      <div class="h2" style="color:${won ? 'var(--jaune)' : gf === ga ? 'var(--creme)' : 'var(--corail)'};margin:0">${verdict}</div>
-      <div class="versus__row">
+      ${head.title}
+      <div class="versus__row enfile" style="--i:1">
         <div class="versus__team">${crestSvg(home.crest, 86, home.name)}<div class="n" style="font-size:24px">${esc(home.name)}</div></div>
         <div class="score-big" data-testid="score">${f.hg} - ${f.ag}</div>
         <div class="versus__team">${crestSvg(away.crest, 86, away.name)}<div class="n" style="font-size:24px">${esc(away.name)}</div></div>
       </div>
       ${f.pens ? `<div class="h3">Tirs au but : ${f.pens[0]} - ${f.pens[1]}</div>` : ''}
+      ${head.line}
       <div class="scorers"><div class="r">${side(f.home)}</div><div class="l">${side(f.away)}</div></div>
       ${statsHtml}
-      <div class="row" style="justify-content:center">
+      <div class="row enfile" style="--i:3;justify-content:center">
         ${out.income ? `<span class="chip chip--vert">Recette : ${formatMoney(out.income)}</span>` : ''}
         <span class="chip">Salaires : −${formatMoney(out.wages)}</span>
         ${out.progressed.length ? `<span class="chip chip--turq">Progression : ${out.progressed.map((id) => esc(st.players[id]?.last ?? '')).join(', ')}</span>` : ''}
         ${out.injuries.length ? `<span class="chip chip--corail">Blessé : ${out.injuries.map((id) => esc(st.players[id]?.last ?? '')).join(', ')}</span>` : ''}
       </div>
-      ${ach.map((a) => `<div class="ach" style="background:rgba(255,212,0,.15)"><span class="medal">★</span><div><b>Succès débloqué : ${esc(a.name)}</b><div class="small muted">${esc(a.desc)}</div></div></div>`).join('')}
+      ${ach.map((a) => `<div class="ach enfile" style="--i:4;background:rgba(255,212,0,.15)"><span class="medal">★</span><div><b>Succès débloqué : ${esc(a.name)}</b><div class="small muted">${esc(a.desc)}</div></div></div>`).join('')}
+      ${nextLine(5, next)}
       ${others.length ? `<div class="panel" style="max-width:560px;width:100%"><h3 class="h3">AUTRES RÉSULTATS</h3><table class="t">${others.map((x) => `<tr><td>${clubCell(st.clubs[x.home], 18)}</td><td class="num" style="text-align:center">${x.hg} - ${x.ag}${x.pens ? '*' : ''}</td><td>${clubCell(st.clubs[x.away], 18)}</td></tr>`).join('')}</table></div>` : ''}
       <button class="btn btn--big" data-act="to-hub" data-testid="continue-result">CONTINUER</button>
     </section>`);
