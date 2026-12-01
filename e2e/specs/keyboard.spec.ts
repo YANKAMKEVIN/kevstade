@@ -72,6 +72,9 @@ test.describe('clavier', () => {
     const errors = watchErrors(page);
     await page.goto('/');
     await waitScreen(page, 'title');
+    // Premier appui : l'action principale (JOUER, depuis la 1.3.0), puis le menu discret en dessous.
+    await page.keyboard.press('ArrowDown');
+    expect(await focused(page)).toEqual({ id: 'play', visible: true });
     await page.keyboard.press('ArrowDown');
     expect(await focused(page)).toEqual({ id: 'new-career', visible: true });
     await page.keyboard.press('ArrowDown');
