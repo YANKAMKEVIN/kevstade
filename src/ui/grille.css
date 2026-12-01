@@ -45,7 +45,7 @@
 .verdict__next span { color: var(--turquoise); }
 
 /* ---------- Classement et messages : un symbole double toujours la couleur ---------- */
-.zone { margin-left: 4px; font-size: 11px; }
+.zone { position: absolute; margin-left: 4px; font-size: 11px; } /* hors du flux : la flèche n'élargit pas la colonne du rang */
 .zone--up { color: var(--vert); }
 .zone--down { color: var(--corail); }
 .ic.bonne::before { content: '✓'; }
