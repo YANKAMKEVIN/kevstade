@@ -24,6 +24,8 @@ export interface Settings {
   /** Côté du joystick tactile. */
   leftHanded: boolean;
   quality: 'auto' | 'basse' | 'haute';
+  /** Le premier geste guidé (main fantôme du premier match) a été fait : il ne revient plus. */
+  guideDone: boolean;
 }
 
 export interface SaveData {
@@ -64,7 +66,7 @@ export function browserStorage(): KV {
 }
 
 export function defaultSettings(): Settings {
-  return { master: 0.8, music: 0.5, sfx: 0.8, matchLength: 'normal', assist: true, vibration: true, showFps: false, leftHanded: false, quality: 'auto' };
+  return { master: 0.8, music: 0.5, sfx: 0.8, matchLength: 'normal', assist: true, vibration: true, showFps: false, leftHanded: false, quality: 'auto', guideDone: false };
 }
 
 /**
@@ -88,7 +90,19 @@ export function sanitizeSettings(raw: unknown): Settings {
     showFps: bool(r.showFps, d.showFps),
     leftHanded: bool(r.leftHanded, d.leftHanded),
     quality: pick(r.quality, ['auto', 'basse', 'haute'] as const, d.quality),
+    guideDone: bool(r.guideDone, d.guideDone),
   };
+}
+
+/**
+ * Réglages d'avant la 1.3.0 (sans le drapeau du premier geste) : qui a déjà une carrière sait jouer,
+ * la main fantôme ne lui est pas imposée. Depuis la 1.3.0, le drapeau est toujours écrit
+ * (création de carrière comprise), il n'est donc plus jamais deviné.
+ */
+export function guideLearned(raw: unknown, hasCareer: boolean): boolean {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  if (r && typeof r.guideDone === 'boolean') return r.guideDone;
+  return hasCareer;
 }
 
 /** Somme de contrôle FNV-1a de la chaîne JSON. */
@@ -324,8 +338,11 @@ export class SaveStore {
 
   loadSettings(): Settings {
     try {
-      const raw = this.kv.getItem(SETTINGS_KEY);
-      return raw ? sanitizeSettings(JSON.parse(raw)) : defaultSettings();
+      const text = this.kv.getItem(SETTINGS_KEY);
+      const raw: unknown = text ? JSON.parse(text) : null;
+      const s = sanitizeSettings(raw);
+      s.guideDone = guideLearned(raw, this.summaries().some(Boolean));
+      return s;
     } catch {
       return defaultSettings();
     }

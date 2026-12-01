@@ -135,8 +135,12 @@ export function standingsTab(app: App): string {
       <div class="scroll-x"><table class="t" data-testid="standings"><tr><th>#</th><th>Club</th><th class="num">J</th><th class="num">G</th><th class="num">N</th><th class="num">P</th><th class="num">BP</th><th class="num">BC</th><th class="num">Diff</th><th class="num">Pts</th><th>Forme</th></tr>
       ${rows
         .map((r, i) => {
-          const cls = [r.clubId === st.clubId ? 'me' : '', div > 0 && i < PROMOTED ? 'up' : '', div < 3 && i >= rows.length - RELEGATED ? 'down' : ''].join(' ');
-          return `<tr class="${cls}"><td>${i + 1}</td><td>${clubCell(st.clubs[r.clubId])}</td><td class="num">${r.p}</td><td class="num">${r.w}</td><td class="num">${r.d}</td><td class="num">${r.l}</td><td class="num">${r.gf}</td><td class="num">${r.ga}</td><td class="num">${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td><td class="num"><b>${r.pts}</b></td><td class="form">${r.form.map((f) => `<i class="${f}">${f}</i>`).join('')}</td></tr>`;
+          const up = div > 0 && i < PROMOTED;
+          const down = div < 3 && i >= rows.length - RELEGATED;
+          const cls = [r.clubId === st.clubId ? 'me' : '', up ? 'up' : '', down ? 'down' : ''].join(' ');
+          // Zone de montée ou de descente : une flèche en plus du liseré de couleur.
+          const zone = up ? '<span class="zone zone--up" title="Montée">▲</span>' : down ? '<span class="zone zone--down" title="Descente">▼</span>' : '';
+          return `<tr class="${cls}"><td>${i + 1}${zone}</td><td>${clubCell(st.clubs[r.clubId])}</td><td class="num">${r.p}</td><td class="num">${r.w}</td><td class="num">${r.d}</td><td class="num">${r.l}</td><td class="num">${r.gf}</td><td class="num">${r.ga}</td><td class="num">${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td><td class="num"><b>${r.pts}</b></td><td class="form">${r.form.map((f) => `<i class="${f}">${f}</i>`).join('')}</td></tr>`;
         })
         .join('')}</table></div>
       <p class="small muted">${div > 0 ? `Les ${PROMOTED} premiers montent.` : 'Le champion soulève la Ligue Éclair ; les 4 premiers jouent la Coupe des Étoiles.'} ${div < 3 ? `Les ${RELEGATED} derniers descendent.` : ''}</p>

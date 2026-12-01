@@ -8,6 +8,7 @@ import { newSave, SLOT_COUNT, type MatchLength, type SlotIssue, type SlotSummary
 import { artBg } from '../art';
 import { crestSvg } from '../crest';
 import { esc, fmtTime, toast } from '../dom';
+import { VERSION } from '../../native/version';
 
 /** Dernière carrière jouée (résumés servis par le cache du SaveStore, pas de relecture). */
 function lastPlayed(app: App): SlotSummary | undefined {
@@ -51,17 +52,19 @@ export function showTitle(app: App): void {
         <div class="kicker">FOOTBALL ARCADE · 5 CONTRE 5</div>
         <div class="name">LIGUE<em>ÉCLAIR <span class="bolt-deco"></span></em></div>
         <p class="tag">Prends un club de quartier, fais-le grimper jusqu'à l'élite et décroche la Coupe des Étoiles.</p>
-        <div class="title__menu">
-          ${last ? `<button class="btn btn--big" data-act="continue" data-slot="${last.slot}" data-testid="continue">CONTINUER <span class="small" style="font-family:var(--texte);font-size:14px">· ${esc(last.club)}, saison ${last.season}</span></button>` : ''}
-          <button class="btn ${last ? 'btn--ghost' : 'btn--big'}" data-act="slots" data-testid="new-career">CARRIÈRE</button>
-          <button class="btn btn--ghost" data-act="friendly" data-testid="friendly">MATCH RAPIDE</button>
-          <div class="row">
-            <button class="btn btn--ghost btn--small" data-act="options" data-testid="options">OPTIONS</button>
-            <button class="btn btn--ghost btn--small" data-act="help" data-testid="help">COMMENT JOUER</button>
-          </div>
+      </div>
+      <div class="title__menu">
+        ${last
+          ? `<button class="btn btn--big title__go" data-act="continue" data-slot="${last.slot}" data-testid="continue">CONTINUER <span class="title__go-sub">${esc(last.club)}, saison ${last.season}</span></button>`
+          : '<button class="btn btn--big title__go" data-act="quick-play" data-testid="play">JOUER</button>'}
+        <div class="title__more">
+          <button class="btn btn--ghost btn--small" data-act="slots" data-testid="new-career">CARRIÈRE</button>
+          <button class="btn btn--ghost btn--small" data-act="friendly" data-testid="friendly">MATCH RAPIDE</button>
+          <button class="btn btn--ghost btn--small" data-act="options" data-testid="options">OPTIONS</button>
+          <button class="btn btn--ghost btn--small" data-act="help" data-testid="help">COMMENT JOUER</button>
         </div>
       </div>
-      <div class="title__foot">Clubs, joueurs et compétitions fictifs · v1.0</div>
+      <div class="title__foot">Clubs, joueurs et compétitions fictifs · v${VERSION}</div>
     </section>`;
   });
   app.sound.startMusic();
@@ -162,8 +165,9 @@ export function showHelp(app: App): void {
     </section>`);
 }
 
-export function registerTitle(app: App, hooks: { openHub: () => void; friendly: () => void }): void {
+export function registerTitle(app: App, hooks: { openHub: () => void; friendly: () => void; quickPlay: () => void }): void {
   app.on('title', () => showTitle(app));
+  app.on('quick-play', () => hooks.quickPlay());
   app.on('ack-issues', () => {
     app.store.acknowledgeIssues();
     showTitle(app);
@@ -214,6 +218,8 @@ export function registerTitle(app: App, hooks: { openHub: () => void; friendly: 
     app.slot = app.ui.newSlot as number;
     app.tab = 'accueil';
     app.persist();
+    // Le drapeau du premier geste est écrit tel quel : il n'est plus jamais deviné au prochain lancement.
+    app.saveSettings();
     hooks.openHub();
   });
   app.on('opt-range', (el) => {

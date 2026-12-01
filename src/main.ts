@@ -5,6 +5,7 @@ import '@fontsource/barlow/700.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/800.css';
 import './ui/styles.css';
+import './ui/grille.css';
 import { App } from './game/app';
 import type { MatchRunner } from './game/matchRunner';
 import { cupsTab, homeTab, hubFrame, standingsTab } from './ui/screens/hub';
@@ -13,7 +14,7 @@ import { clubTab, marketTab, registerMarket } from './ui/screens/market';
 import { registerMatchday, simulateNext, showSeasonEnd } from './ui/screens/matchday';
 import { registerSquad, squadTab, tacticsTab } from './ui/screens/squad';
 import { registerTitle, showOptions, showTitle } from './ui/screens/title';
-import { showFriendly } from './ui/screens/friendly';
+import { quickPlay, registerFriendly, showFriendly } from './ui/screens/friendly';
 import { userFixture } from './career/season';
 import { initNatif } from './native/natif';
 import { BOUTONS_RETOUR, actionRetour, type ActionRetour, type EtatRetour } from './native/retour';
@@ -42,7 +43,8 @@ function openHub(): void {
 
 const matchHooks = { openHub, canvas, setRunner: (r: MatchRunner | null) => (runner = r) };
 
-registerTitle(app, { openHub, friendly: () => showFriendly(app, { ...matchHooks, back: () => showTitle(app) }) });
+registerTitle(app, { openHub, friendly: () => showFriendly(app), quickPlay: () => quickPlay(app, matchHooks) });
+registerFriendly(app, matchHooks);
 registerSquad(app);
 registerMarket(app);
 registerMatchday(app, matchHooks);

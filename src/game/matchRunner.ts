@@ -6,6 +6,8 @@ import type { StadiumTheme } from '../render/theme';
 import { isTouchDevice, mountTouchControls } from '../input/touch';
 import { esc } from '../ui/dom';
 import { FrameStats } from './frameStats';
+import { guideStep, isGesture, type GuideContext } from './guide';
+import { GuideOverlay } from '../ui/guide';
 import type { App } from './app';
 
 export interface MatchSetupOpts {
@@ -44,6 +46,9 @@ export class MatchRunner {
   readonly stats = new FrameStats();
   /** Qualité réduite par la qualité automatique (téléphone qui peine). */
   degraded = false;
+  /** Main fantôme du tout premier match au doigt (null une fois le premier geste fait). */
+  private guide: GuideOverlay | null = null;
+  private readonly guideCtx: GuideContext = { done: false, touch: true, auto: false };
 
   constructor(
     private app: App,
@@ -72,7 +77,7 @@ export class MatchRunner {
       <div class="hud" data-testid="hud">
         <div class="hud__score">
           <div class="hud__team hud__team--a"><span class="kit" style="background:${a.kit.primary}"></span>${esc(a.short)}</div>
-          <div class="hud__goals"><span data-h="sa">0</span><span style="opacity:.5">-</span><span data-h="sb">0</span></div>
+          <div class="hud__goals"><span data-h="sa">0</span><span style="font-size:.75em">-</span><span data-h="sb">0</span></div>
           <div class="hud__team hud__team--b">${esc(b.short)}<span class="kit" style="background:${b.kit.primary}"></span></div>
           <div class="hud__clock" data-h="clock">0'</div>
         </div>
@@ -86,7 +91,10 @@ export class MatchRunner {
       <div class="rotate-hint">Tourne ton téléphone<br>à l'horizontale ⟳</div>
       <div data-h="overlay"></div>`);
     for (const el of this.app.root.querySelectorAll<HTMLElement>('[data-h]')) this.hud[el.dataset.h!] = el;
-    if (isTouchDevice() && this.opts.humanSide !== null) this.unmountTouch = mountTouchControls(this.app.root, this.app.input, this.app.settings.leftHanded);
+    if (isTouchDevice() && this.opts.humanSide !== null) {
+      this.unmountTouch = mountTouchControls(this.app.root, this.app.input, this.app.settings.leftHanded);
+      if (!this.app.settings.guideDone) this.guide = new GuideOverlay(this.app.root);
+    }
     this.app.on('pause', () => this.setPaused(!this.paused));
     this.app.on('resume', () => this.setPaused(false));
     this.app.on('sim-rest', () => this.simulateRest());
@@ -155,12 +163,17 @@ export class MatchRunner {
       while (this.acc >= PHYS.dt && steps++ < 240) {
         this.acc -= PHYS.dt;
         const human = this.auto || this.state.config.humanSide === null ? null : this.app.input.read();
+        if (human && this.guide && isGesture(human)) this.guideLearned();
         stepMatch(this.state, human);
         this.handleEvents();
         if (this.state.phase === 'fulltime') break;
       }
     }
     const s = this.state;
+    if (this.guide) {
+      this.guideCtx.auto = this.auto;
+      this.guide.show(this.paused ? null : guideStep(s, this.guideCtx));
+    }
     this.renderer.render(s, this.paused ? 0 : dt, s.config.humanSide !== null && !this.auto ? s.controlled : null);
     this.updateHud();
     if (s.phase === 'fulltime' && !this.ended) {
@@ -169,6 +182,14 @@ export class MatchRunner {
     }
     this.stats.record(performance.now() - t0);
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  /** Premier geste fait : la main s'efface et ne reviendra plus sur cet appareil. */
+  private guideLearned(): void {
+    this.guide?.remove();
+    this.guide = null;
+    this.app.settings.guideDone = true;
+    this.app.saveSettings();
   }
 
   private trackFps(dt: number): void {
@@ -271,6 +292,7 @@ export class MatchRunner {
     this.ended = true;
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
+    this.guide?.remove();
     this.unmountTouch?.();
     this.app.input.reset();
     this.app.sound.stopCrowd();
@@ -281,6 +303,7 @@ export class MatchRunner {
     this.ended = true;
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
+    this.guide?.remove();
     this.unmountTouch?.();
     this.app.sound.stopCrowd();
   }

@@ -44,8 +44,10 @@ test.describe('manette', () => {
     const errors = watchErrors(page);
     // Premier appui : le focus arrive sur l'action principale, visible.
     await appui(page, BAS);
-    expect(await focused(page)).toBe('new-career');
+    expect(await focused(page)).toBe('play');
     expect(await page.evaluate(() => document.activeElement!.matches(':focus-visible'))).toBe(true);
+    await appui(page, BAS);
+    expect(await focused(page)).toBe('new-career');
     await appui(page, BAS);
     expect(await focused(page)).toBe('friendly');
     await appui(page, A);
@@ -62,6 +64,8 @@ test.describe('manette', () => {
 
   test('Start met le match en pause, B ou A sur REPRENDRE reprennent ; A tenu pour reprendre', async ({ page }) => {
     const errors = watchErrors(page);
+    // JOUER, CARRIÈRE, puis MATCH RAPIDE (JOUER est l'action principale depuis la 1.3.0).
+    await appui(page, BAS);
     await appui(page, BAS);
     await appui(page, BAS);
     await appui(page, A);
@@ -101,6 +105,7 @@ test.describe('manette', () => {
     await appui(page, BAS);
     await appui(page, BAS);
     await appui(page, BAS);
+    await appui(page, BAS);
     expect(await focused(page)).toBe('options');
     await appui(page, A);
     await waitScreen(page, 'options');
@@ -128,6 +133,8 @@ test.describe('manette', () => {
 
   test('carrière entière au pad : emplacement, club, bureau, onglets, retour au menu', async ({ page }) => {
     const errors = watchErrors(page);
+    // JOUER (action principale), puis CARRIÈRE juste en dessous.
+    await appui(page, BAS);
     await appui(page, BAS);
     await appui(page, A);
     await waitScreen(page, 'slots');
