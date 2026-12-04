@@ -210,7 +210,7 @@ let numberFontStr = '';
 function numberFont(u: number): string {
   if (u !== numberFontU) {
     numberFontU = u;
-    numberFontStr = `800 ${u * 0.48}px "Barlow Condensed", sans-serif`;
+    numberFontStr = `700 ${u * 0.42}px "Rubik", sans-serif`;
   }
   return numberFontStr;
 }

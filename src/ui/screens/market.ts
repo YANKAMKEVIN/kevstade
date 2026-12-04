@@ -5,7 +5,8 @@ import type { Facilities } from '../../career/types';
 import { myClub } from '../../career/world';
 import type { App } from '../../game/app';
 import type { Role } from '../../match/types';
-import { artUrl } from '../art';
+import { tenueDe } from '../album/portrait';
+import { vignetteJoueur } from '../album/vignette';
 import { esc, toast } from '../dom';
 import { POS_LABEL, clubCell, ovrBadge, posBadge, potentialStars } from '../fmt';
 
@@ -18,26 +19,25 @@ export function marketTab(app: App): string {
   const list = all.filter((e) => !e.player.star).slice(0, 40);
   const offers = st.news.filter((n) => n.offer && !n.read);
   return `
-    ${offers.length ? `<div class="col-12 panel panel--accent"><h3 class="h3">OFFRES REÇUES</h3>${offers
+    ${offers.length ? `<div class="col-12 panel"><h3 class="h3">OFFRES REÇUES</h3>${offers
       .map((n) => {
         const p = st.players[n.offer!.playerId];
         if (!p || p.clubId !== st.clubId) return '';
         return `<div class="news-item"><i class="ic offre"></i><div class="grow"><b>${esc(st.clubs[n.offer!.fromClub]?.name ?? '?')}</b> propose <b>${formatMoney(n.offer!.fee)}</b> pour ${esc(fullName(p))} (${overall(p)})</div>
-          <button class="btn btn--small" data-act="accept-offer" data-n="${n.id}">ACCEPTER</button><button class="btn btn--ghost btn--small" data-act="reject-offer" data-n="${n.id}">REFUSER</button></div>`;
+          <button class="btn btn--small" data-act="accept-offer" data-n="${n.id}">ACCEPTER</button><button class="btn btn--blanc btn--small" data-act="reject-offer" data-n="${n.id}">REFUSER</button></div>`;
       })
       .join('')}</div>` : ''}
-    ${stars.length ? `<div class="col-12 panel"><h3 class="h3">LES STARS DISPONIBLES</h3><div class="cards">${stars
-      .map((e) => {
+    ${stars.length ? `<div class="col-12 panel"><h3 class="h3">LES VIGNETTES BRILLANTES</h3><div class="planche planche--rares">${stars
+      .map((e, i) => {
         const p = e.player;
-        const img = artUrl(`star_${p.star}`);
         const refus = refusalReason(st, p);
-        return `<div class="card"><div class="row">${img ? `<div class="player-portrait" style="background-image:url('${img}')"></div>` : ''}<div class="grow"><div class="card__name">${esc(fullName(p))}</div><div class="small muted">${POS_LABEL[p.pos]} · ${p.age} ans</div>${ovrBadge(overall(p))} ${potentialStars(p)}</div></div>
-          <div class="small">Prime ${formatMoney(e.price)} · salaire ${formatMoney(e.wage)}</div>
-          ${refus ? `<div class="small" style="color:var(--corail)">${esc(refus)}</div>` : `<button class="btn btn--small" data-act="buy" data-id="${p.id}">RECRUTER</button>`}</div>`;
+        return `<div class="rare">${vignetteJoueur(p, { tenue: tenueDe(e.from ?? me, p), n: i + 1, legende: `${p.age} ans` })}
+          <div class="rare__infos"><div class="card__name">${esc(fullName(p))}</div><div>${potentialStars(p)}</div><div class="small">Prime ${formatMoney(e.price)}<br>Salaire ${formatMoney(e.wage)}</div>
+          ${refus ? `<div class="small refus">${esc(refus)}</div>` : `<button class="btn btn--small" data-act="buy" data-id="${p.id}">COLLER</button>`}</div></div>`;
       })
       .join('')}</div></div>` : ''}
     <div class="col-12 panel">
-      <div class="row" style="margin-bottom:8px"><h3 class="h3 grow" style="margin:0">MARCHÉ DES TRANSFERTS</h3><span class="small muted">${me.squad.length}/${MAX_SQUAD} joueurs · caisse ${formatMoney(st.balance)}</span>
+      <div class="row"><h3 class="h3">MARCHÉ DES TRANSFERTS</h3><span class="small muted grow">${me.squad.length}/${MAX_SQUAD} joueurs · caisse ${formatMoney(st.balance)}</span>
         <div class="seg">${(['ALL', 'GK', 'DEF', 'MID', 'ATT'] as const).map((r) => `<button class="${filter === r ? 'on' : ''}" data-act="market-pos" data-r="${r}">${r === 'ALL' ? 'Tous' : POS_LABEL[r]}</button>`).join('')}</div></div>
       <div class="scroll-x"><table class="t" data-testid="market"><tr><th>Poste</th><th>Joueur</th><th>Club</th><th class="num">Note</th><th>Potentiel</th><th class="num">Prix</th><th class="num">Salaire</th><th></th></tr>
       ${list
@@ -46,10 +46,10 @@ export function marketTab(app: App): string {
           const refus = refusalReason(st, p);
           return `<tr><td>${posBadge(p.pos)}</td><td><b>${esc(fullName(p))}</b><div class="small muted">${p.age} ans${p.listed ? ' · listé' : ''}</div></td><td>${e.from ? clubCell(e.from, 18, true) : '<span class="chip">Libre</span>'}</td><td class="num">${ovrBadge(overall(p))}</td><td>${potentialStars(p)}</td>
             <td class="num">${formatMoney(e.price)}</td><td class="num">${formatMoney(e.wage)}</td>
-            <td>${refus ? '<span class="small muted" title="' + esc(refus) + '">Refuse</span>' : `<button class="btn btn--small" data-act="buy" data-id="${p.id}" ${e.price > st.balance ? 'disabled' : ''}>ACHETER</button>`}</td></tr>`;
+            <td>${refus ? '<span class="small muted" title="' + esc(refus) + '">Refuse</span>' : `<button class="btn btn--small" data-act="buy" data-id="${p.id}" ${e.price > st.balance ? 'disabled' : ''}>COLLER</button>`}</td></tr>`;
         })
         .join('')}</table></div>
-      <p class="small muted">Mettez vos joueurs en vente depuis l'effectif : les offres arrivent après les matchs.</p>
+      <p class="small muted">Mets tes doubles à l'échange depuis l'effectif : les offres arrivent après les matchs.</p>
     </div>`;
 }
 
@@ -64,7 +64,7 @@ export function clubTab(app: App): string {
           const lvl = me.facilities[k];
           const cost = facilityCost(lvl);
           return `<div class="card"><div class="card__name">${FACILITY_LABELS[k].name}</div><div class="small muted">${FACILITY_LABELS[k].effect}</div>
-            <div style="color:var(--jaune);letter-spacing:3px">${'■'.repeat(lvl)}<span style="opacity:.25">${'■'.repeat(MAX_FACILITY - lvl)}</span></div>
+            <div class="niveaux" aria-label="Niveau ${lvl} sur ${MAX_FACILITY}">${'<i class="on"></i>'.repeat(lvl)}${'<i></i>'.repeat(MAX_FACILITY - lvl)}</div>
             ${k === 'stadium' ? `<div class="small">${STADIUM_CAPACITY[lvl]!.toLocaleString('fr-FR')} places</div>` : ''}
             ${cost === null ? '<span class="chip chip--jaune">NIVEAU MAX</span>' : `<button class="btn btn--small" data-act="upgrade" data-k="${k}" ${cost > st.balance ? 'disabled' : ''}>AMÉLIORER · ${formatMoney(cost)}</button>`}</div>`;
         })

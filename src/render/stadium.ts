@@ -162,10 +162,10 @@ export function drawBoards(ctx: CanvasRenderingContext2D, cam: Camera, theme: St
   ctx.beginPath();
   ctx.rect(x0, top, x1 - x0, bot - top);
   ctx.clip();
-  const size = Math.max(8, (bot - top) * 0.7);
+  const size = Math.max(8, (bot - top) * 0.62);
   if (size !== boardFontSize) {
     boardFontSize = size;
-    boardFont = `700 ${size}px "Bebas Neue", Impact, sans-serif`;
+    boardFont = `400 ${size}px "Bangers", Impact, sans-serif`;
   }
   ctx.font = boardFont;
   ctx.textBaseline = 'middle';

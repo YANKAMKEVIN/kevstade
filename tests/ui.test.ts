@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NATIONAL_CLUBS, CONTINENTAL_CLUBS } from '../src/career/names';
-import { artBg, stadiumArt } from '../src/ui/art';
+import { stadiumArt } from '../src/ui/art';
+import { photoStyle } from '../src/ui/album/page';
 import { crestSvg } from '../src/ui/crest';
 import { esc, fmtTime, ordinal } from '../src/ui/dom';
 import { ovrBadge, potentialStars } from '../src/ui/fmt';
@@ -36,7 +37,7 @@ describe('interface', () => {
     }
   });
   it('illustrations : fond de repli quand l\'image manque', () => {
-    expect(artBg('inexistante')).toContain('radial-gradient');
+    expect(photoStyle('inexistante')).toContain('radial-gradient');
     expect(stadiumArt(3, false)).toBe('stade_d4');
     expect(stadiumArt(0, true)).toBe('stade_etoiles');
   });

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionRetour, BOUTONS_RETOUR } from '../src/native/retour';
+import { ALBUM_CSS } from './support/css';
 import { checkWww, jsRefs } from '../mobile/www-check.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
@@ -66,7 +67,12 @@ describe('appli Android', () => {
 
   it('le jeu ne charge aucune police ni aucun script depuis Internet', () => {
     expect(read('index.html')).not.toMatch(/(src|href)="(https?:)?\/\//);
-    expect(read('src/ui/styles.css')).not.toMatch(/@import\s+url\(\s*['"]?https?:/);
+    expect(Object.keys(ALBUM_CSS).length).toBeGreaterThanOrEqual(5);
+    for (const [nom, css] of Object.entries(ALBUM_CSS)) {
+      expect(css, nom).not.toMatch(/@import\s+url\(\s*['"]?https?:/);
+      expect(css, nom).not.toMatch(/url\(\s*['"]?https?:/);
+    }
+    expect(read('src/ui/album/index.ts')).not.toMatch(/https?:/);
   });
 
   it("icônes et écran de démarrage présents pour toutes les densités", () => {

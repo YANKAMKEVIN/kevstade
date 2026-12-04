@@ -77,7 +77,7 @@ export class MatchRunner {
       <div class="hud" data-testid="hud">
         <div class="hud__score">
           <div class="hud__team hud__team--a"><span class="kit" style="background:${a.kit.primary}"></span>${esc(a.short)}</div>
-          <div class="hud__goals"><span data-h="sa">0</span><span style="font-size:.75em">-</span><span data-h="sb">0</span></div>
+          <div class="hud__goals"><span data-h="sa">0</span><span class="hud__tiret">-</span><span data-h="sb">0</span></div>
           <div class="hud__team hud__team--b">${esc(b.short)}<span class="kit" style="background:${b.kit.primary}"></span></div>
           <div class="hud__clock" data-h="clock">0'</div>
         </div>
@@ -126,9 +126,9 @@ export class MatchRunner {
     const o = this.hud.overlay;
     if (!o) return;
     o.innerHTML = p
-      ? `<div class="overlay"><div class="panel panel--accent" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 class="h2" id="pause-title">PAUSE</h2>
+      ? `<div class="overlay"><div class="panel pause" role="dialog" aria-modal="true" aria-labelledby="pause-title"><h2 class="h1 pause__titre" id="pause-title">PAUSE</h2>
           <button class="btn" data-act="resume" data-testid="resume">REPRENDRE</button>
-          <button class="btn btn--ghost" data-act="sim-rest" data-testid="sim-rest">SIMULER LA FIN DU MATCH</button>
+          <button class="btn btn--blanc" data-act="sim-rest" data-testid="sim-rest">SIMULER LA FIN DU MATCH</button>
           <p class="small muted">${this.opts.humanSide !== null ? 'Clavier : ZQSD · J passe · K tir · L lob · Maj sprint' : ''}</p></div></div>`
       : '';
     // Focus : sur REPRENDRE pendant la pause (clavier), puis rendu au jeu à la reprise. Sinon le
@@ -283,7 +283,7 @@ export class MatchRunner {
     const pct = Math.round(this.state.eclair[side] * 100);
     if (!g || this.shown[key] === pct) return;
     this.shown[key] = pct;
-    (g.firstElementChild as HTMLElement).style.width = `${pct}%`;
+    (g.firstElementChild as HTMLElement).style.transform = `scaleX(${pct / 100})`;
     g.classList.toggle('full', pct >= 100);
   }
 

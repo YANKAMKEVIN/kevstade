@@ -3,8 +3,8 @@
  * à chaque fois (graine fixe, aucune entrée, pas de temps fixe, pas d'effets aléatoires).
  * Sert aux captures de référence Playwright (e2e/specs/visual.spec.ts).
  */
-import '@fontsource/bebas-neue/400.css';
-import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/bangers/latin-400.css';
+import '@fontsource/rubik/latin-700.css';
 import { awayKit, clubTeamSetup, kitClash } from './career/matchSetup';
 import { clubsInDivision, createCareer } from './career/world';
 import { createMatch, stepMatch } from './match/engine';
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
   const def = SCENES[name];
   if (!def) throw new Error(`Scène inconnue : ${name}`);
   // Les polices dessinées dans le canvas doivent être prêtes avant le rendu.
-  await Promise.all([document.fonts.load('700 24px "Bebas Neue"'), document.fonts.load('800 24px "Barlow Condensed"')]);
+  await Promise.all([document.fonts.load('400 24px "Bangers"'), document.fonts.load('700 24px "Rubik"')]);
 
   const career = createCareer({ seed: 2026, managerName: 'Visuel', clubId: 'fc-quartier-nord' });
   const [home, away] = clubsInDivision(career, def.division);
