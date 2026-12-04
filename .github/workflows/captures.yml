@@ -1,0 +1,55 @@
+name: Captures de référence
+
+# Régénère les captures de référence Playwright (visual.spec.ts et visual-ui.spec.ts) avec le
+# Chromium de la CI, puis les pousse sur la branche choisie. À lancer à la main (onglet Actions,
+# « Run workflow », en choisissant la branche) quand une refonte d'interface change volontairement
+# ces écrans : les références produites ailleurs ne correspondent pas au rendu de la CI.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.ref != 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Régénérer les références
+        run: npx playwright test visual --update-snapshots
+        env:
+          CI: true
+      - name: Vérifier qu'elles passent telles quelles
+        run: npx playwright test visual
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-reference
+          path: e2e/specs/__screenshots__
+      - name: Pousser les références sur la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git add e2e/specs/__screenshots__
+          if git diff --cached --quiet; then echo "Références déjà à jour."; exit 0; fi
+          git commit -m "Captures de référence régénérées par le Chromium de la CI"
+          git push
+          # Un push fait avec le jeton de la CI ne relance pas la CI : on la relance explicitement.
+          gh workflow run ci.yml --ref "${GITHUB_REF_NAME}"
+        env:
+          GH_TOKEN: ${{ github.token }}
