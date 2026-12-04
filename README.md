@@ -19,12 +19,23 @@ Dans les menus, le bouton qui avait le focus est retrouvé en revenant sur un é
 
 La jauge **Éclair** se remplit en jouant (passes réussies, tirs cadrés, arrêts). Pleine, le prochain tir devient une frappe Éclair quasi imparable.
 
-## Prise en main (grille top 10 mobile, version 1.3.0)
-- **Accueil à un seul gros bouton** : JOUER (ou CONTINUER si une carrière existe), centré à 75,5 % de la hauteur sur un téléphone debout, 380 × 64 px sur un écran de 412 px de large. Carrière, match rapide, options et aide passent en boutons discrets dessous.
-- **Un toucher avant de jouer** : JOUER lance tout de suite le premier match (le meilleur club contre le plus modeste, pour apprendre sans être écrasé).
+## Identité : l'album de vignettes (version 1.4.0)
+Le menu est un objet du monde du jeu : l'album d'autocollants de foot. Code dans `src/ui/album/` (jetons, matière, vignettes, écrans, match).
+- **Matière** : couverture bleu nuit tramée, pages de papier blanc tramé, photos collées à bord blanc (les illustrations peintes), cadres de rubrique, lignes en pointillés. Ce qui est verrouillé ou vide est une case numérotée en pointillés.
+- **Lettrage** : Bangers pour les titres (contour bleu nuit, ombre rouge décalée), Rubik pour le texte. Polices embarquées, sous-ensemble latin.
+- **Forme de bouton** : une vignette à bord blanc, collée de travers, coin décollé ; l'action principale est une pochette de vignettes aux bords crantés, avec sa ligne à déchirer.
+- **Vocabulaire** : COUP D'ENVOI à la place de « Jouer » ; on colle un joueur (recruter), on le décolle (libérer), on le met à l'échange (vente), on tourne la page après un match.
+- **Mouvement au repos** : un reflet passe sur ce qui brille (pochette, vignette n° 001 du titre, stars, jauge Éclair pleine). Arrêté en mouvement réduit.
+- **Palette** : jaune `#F7D417`, bleu nuit `#0F2B5B`, blanc `#FFFFFF`, rouge `#D7263D`, et quelques dérivées utilitaires (`jetons.css`).
+- **Carrière** : un classeur à neuf intercalaires ; l'effectif est une planche de vignettes (buste dessiné aux couleurs du club, portrait peint pour les stars) suivie des cases encore vides jusqu'à 14 joueurs.
+- **Match** : score, chrono, pause et commandes tactiles sont des vignettes opaques, sans flou d'arrière-plan ; la jauge Éclair s'anime par `transform`.
+
+## Prise en main (grille top 10 mobile, depuis la 1.3.0)
+- **Accueil à un seul gros bouton** : COUP D'ENVOI (ou REPRENDRE L'ALBUM si une carrière existe), centré à 75,5 % de la hauteur sur un téléphone debout, 380 × 64 px sur un écran de 412 px de large. Carrière, match rapide, options et aide passent en vignettes de papier clair dessous.
+- **Un toucher avant de jouer** : COUP D'ENVOI lance tout de suite le premier match (le meilleur club contre le plus modeste, pour apprendre sans être écrasé).
 - **Premier geste guidé** : au tout premier match joué au doigt, une main fantôme désigne le stick (courir vers le ballon) ou le bouton PASSE (ballon au pied), la cible s'éclaire et le reste s'assombrit. Le toucher passe à travers la main. Elle s'efface au premier vrai geste et ne revient plus (drapeau `guideDone` dans les réglages ; un joueur qui avait déjà une carrière avant la 1.3.0 n'est pas guidé). Logique pure dans `src/game/guide.ts`.
 - **Fin de match** : huit titres de victoire qui varient, une phrase qui nomme la performance (triplé, remontée, sans encaisser, buts Éclair…) ou, après une défaite, dit pourquoi en une ligne (aucun tir cadré, possession, précision adverse…), puis la suite en dernier (prochain rendez-vous, carrière à lancer). Les éléments arrivent en file toutes les 300 ms, d'un coup en mouvement réduit. REJOUER relance le match rapide d'un toucher. Logique pure dans `src/game/praise.ts`.
-- **Couleurs** : texte sombre sur les boutons et puces corail (TIR compris), verts et gris de la forme, des notes et des postes assombris : tous les textes tiennent 4,5:1. La couleur n'est jamais seule : flèches ▲ ▼ des zones de montée et de descente, symboles ✓ ! € i des messages, icône ★ = ✕ du verdict.
+- **Couleurs** : chaque bouton, étiquette et cartouche déclare un fond et un texte qui tiennent 4,5:1 (blanc sur le TIR rouge, bleu nuit sur le jaune), sans opacité pour les états verrouillés. La couleur n'est jamais seule : flèches ▲ ▼ des zones de montée et de descente, symboles ✓ ! € i des messages, icône ★ = ✕ du verdict.
 
 ## Carrière
 - 22 rendez-vous par saison : 14 journées de championnat, 5 tours de coupe, 3 matchs de Coupe des Étoiles pour les meilleurs.
@@ -84,7 +95,7 @@ src/game      application et déroulé des matchs
 npm ci
 npm run ci     # types + lint + tests + build + tests navigateur + parcours du bot
 ```
-- **326 tests** Vitest (27 fichiers) :
+- **357 tests** Vitest (28 fichiers, dont `tests/album.test.ts` pour l'identité : vignettes, pages, vocabulaire, cibles de 48 px, reflet, polices) :
   - moteur de match : physique du ballon (gravité, frottements, rebonds, poteaux, filets), règles (buts, c.s.c., périodes, but en or, tirs au but), IA et gardiens, déterminisme ;
   - carrière : une saison entière simulée en headless avec vérification du monde après chaque rendez-vous, mercato, progression, calendrier, finances, succès, deux saisons jouées avec le vrai moteur ;
   - sauvegarde : version, migrations, somme de contrôle, copie de secours, JSON corrompu, stockage indisponible, réglages abîmés, résumés des emplacements en cache (tenus à jour après sauvegarde, effacement, import, restauration, autre onglet), incidents signalés au joueur (copie de secours restaurée, emplacement illisible) ;

@@ -1,11 +1,4 @@
-import '@fontsource/bebas-neue/400.css';
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/600.css';
-import '@fontsource/barlow/700.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/800.css';
-import './ui/styles.css';
-import './ui/grille.css';
+import './ui/album/index';
 import { App } from './game/app';
 import type { MatchRunner } from './game/matchRunner';
 import { cupsTab, homeTab, hubFrame, standingsTab } from './ui/screens/hub';

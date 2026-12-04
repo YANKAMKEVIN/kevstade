@@ -64,7 +64,7 @@ test.describe('manette', () => {
 
   test('Start met le match en pause, B ou A sur REPRENDRE reprennent ; A tenu pour reprendre', async ({ page }) => {
     const errors = watchErrors(page);
-    // JOUER, CARRIÈRE, puis MATCH RAPIDE (JOUER est l'action principale depuis la 1.3.0).
+    // COUP D'ENVOI, CARRIÈRE, puis MATCH RAPIDE (l'action principale d'abord).
     await appui(page, BAS);
     await appui(page, BAS);
     await appui(page, BAS);
@@ -133,7 +133,7 @@ test.describe('manette', () => {
 
   test('carrière entière au pad : emplacement, club, bureau, onglets, retour au menu', async ({ page }) => {
     const errors = watchErrors(page);
-    // JOUER (action principale), puis CARRIÈRE juste en dessous.
+    // COUP D'ENVOI (action principale), puis CARRIÈRE juste en dessous.
     await appui(page, BAS);
     await appui(page, BAS);
     await appui(page, A);

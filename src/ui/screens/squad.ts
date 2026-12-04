@@ -1,14 +1,15 @@
 import { formatMoney } from '../../career/finance';
-import { canRemove, releasePlayer, renewContract } from '../../career/market';
+import { MAX_SQUAD, canRemove, releasePlayer, renewContract } from '../../career/market';
 import { fullName, marketValue, overall, playerName } from '../../career/players';
 import { ATTRS, type Player, type TrainingFocus } from '../../career/types';
 import { autoLineup, myClub } from '../../career/world';
 import { FORMATIONS, FORMATION_IDS } from '../../match/geometry';
 import type { Formation, Mentality } from '../../match/types';
 import type { App } from '../../game/app';
-import { artUrl } from '../art';
+import { tenueDe } from '../album/portrait';
+import { caseVide, vignetteJoueur, type Etiquette } from '../album/vignette';
 import { esc, toast } from '../dom';
-import { ATTR_LABEL, POS_LABEL, ovrBadge, posBadge, potentialStars } from '../fmt';
+import { ATTR_LABEL, POS_LABEL, ovrBadge, potentialStars } from '../fmt';
 
 const TRAINING: [TrainingFocus, string, string][] = [
   ['equilibre', 'Équilibré', 'Progression générale'],
@@ -25,40 +26,53 @@ const MENTALITY: [Mentality, string][] = [
   ['offensive', 'Offensive'],
 ];
 
-function playerRow(app: App, p: Player, starter: boolean): string {
-  const st = app.career;
-  return `<tr class="click ${app.ui.selPlayer === p.id ? 'me' : ''}" data-act="sel-player" data-id="${p.id}" data-testid="player-${p.id}">
-    <td>${posBadge(p.pos)}</td><td><b>${esc(fullName(p))}</b>${p.star ? ' <span class="chip chip--jaune">STAR</span>' : ''}${starter ? ' <span class="chip chip--turq">TIT.</span>' : ''}${p.injury ? ' <span class="chip chip--corail">BLESSÉ</span>' : ''}${p.listed ? ' <span class="chip">À VENDRE</span>' : ''}
-    <div class="small muted">${p.age} ans · n°${p.number}</div></td>
-    <td class="num">${ovrBadge(overall(p))}</td><td>${potentialStars(p)}</td>
-    <td class="num">${p.season.apps}</td><td class="num">${p.season.goals}</td>
-    <td class="num">${formatMoney(p.wage)}</td><td class="num">${p.contract} an${p.contract > 1 ? 's' : ''}</td></tr>${st ? '' : ''}`;
+/** Étiquettes collées en travers d'une vignette de l'effectif. */
+function etiquettes(p: Player, starter: boolean): Etiquette[] {
+  const out: Etiquette[] = [];
+  if (p.injury) out.push({ texte: 'BLESSÉ', ton: 'rouge' });
+  else if (starter) out.push({ texte: 'TITULAIRE' });
+  if (p.listed) out.push({ texte: 'À L\'ÉCHANGE', ton: 'blanc' });
+  return out;
 }
 
+/** Page de l'effectif : une vignette par joueur, puis les cases encore vides jusqu'à l'effectif maximal. */
 export function squadTab(app: App): string {
   const st = app.career;
   const me = myClub(st);
   const order = { GK: 0, DEF: 1, MID: 2, ATT: 3 };
   const players = me.squad.map((id) => st.players[id]!).sort((a, b) => order[a.pos] - order[b.pos] || overall(b) - overall(a));
   const sel = app.ui.selPlayer ? st.players[app.ui.selPlayer as string] : undefined;
+  const vides = Array.from({ length: Math.max(0, MAX_SQUAD - players.length) }, (_, i) => caseVide(players.length + i + 1, 'À coller', 'data-act="tab" data-tab="mercato"'));
   return `
-    <div class="col-8 panel"><div class="row"><h3 class="h3 grow" style="margin:0">EFFECTIF · ${players.length} JOUEURS</h3><span class="small muted">Masse salariale : ${formatMoney(players.reduce((t, p) => t + p.wage, 0))} / match</span></div>
-      <div class="scroll-x"><table class="t" data-testid="squad"><tr><th>Poste</th><th>Joueur</th><th class="num">Note</th><th>Potentiel</th><th class="num">MJ</th><th class="num">Buts</th><th class="num">Salaire</th><th class="num">Contrat</th></tr>
-      ${players.map((p) => playerRow(app, p, me.lineup.includes(p.id))).join('')}</table></div></div>
-    <div class="col-4">${sel && sel.clubId === st.clubId ? playerCard(app, sel) : '<div class="panel muted">Touchez un joueur pour voir sa fiche.</div>'}</div>`;
+    <div class="col-8 panel"><div class="row"><h3 class="h3">EFFECTIF · ${players.length} / ${MAX_SQUAD} COLLÉS</h3><span class="spacer"></span><span class="small muted">Masse salariale : ${formatMoney(players.reduce((t, p) => t + p.wage, 0))} / match</span></div>
+      <div class="planche" data-testid="squad">
+      ${players
+        .map((p, i) =>
+          vignetteJoueur(p, {
+            tenue: tenueDe(me, p),
+            n: i + 1,
+            attrs: `data-act="sel-player" data-id="${p.id}" data-testid="player-${p.id}"`,
+            selected: app.ui.selPlayer === p.id,
+            etiquettes: etiquettes(p, me.lineup.includes(p.id)),
+            legende: `${p.age} ans · ${p.season.goals} but${p.season.goals > 1 ? 's' : ''}`,
+          }),
+        )
+        .join('')}${vides.join('')}</div></div>
+    <div class="col-4">${sel && sel.clubId === st.clubId ? playerCard(app, sel) : '<div class="panel muted">Touche une vignette pour voir la fiche du joueur.</div>'}</div>`;
 }
 
-export function playerCard(_app: App, p: Player): string {
-  const portrait = p.star ? artUrl(`star_${p.star}`) : null;
-  return `<div class="panel panel--accent" data-testid="player-card">
-    <div class="row">${portrait ? `<div class="player-portrait" style="background-image:url('${portrait}')"></div>` : ''}
-      <div class="grow"><div class="h2" style="margin:0">${esc(fullName(p))}</div><div class="muted small">${POS_LABEL[p.pos]} · ${p.age} ans · forme ${Math.round(p.form * 100)}%</div><div style="margin-top:4px">${ovrBadge(overall(p))} ${potentialStars(p)}</div></div></div>
-    <div class="attrs" style="margin-top:12px">${ATTRS.map((a) => `<span>${ATTR_LABEL[a]}</span><div class="bar"><i style="width:${p.attrs[a]}%"></i></div><b>${p.attrs[a]}</b>`).join('')}</div>
-    <div class="small muted" style="margin-top:10px">Valeur ${formatMoney(marketValue(p))} · salaire ${formatMoney(p.wage)} · contrat ${p.contract} an(s)<br>Carrière : ${p.career.reduce((t, c) => t + c.apps, 0) + p.season.apps} matchs, ${p.career.reduce((t, c) => t + c.goals, 0) + p.season.goals} buts</div>
-    <div class="row" style="margin-top:12px">
+export function playerCard(app: App, p: Player): string {
+  const me = myClub(app.career);
+  return `<div class="panel fiche" data-testid="player-card">
+    <div class="fiche__haut">${vignetteJoueur(p, { tenue: tenueDe(me, p), n: p.number })}
+      <div class="grow"><div class="h2">${esc(fullName(p))}</div><div class="muted small">${POS_LABEL[p.pos]} · ${p.age} ans · n°${p.number} · forme ${Math.round(p.form * 100)}%</div><div class="fiche__note">${ovrBadge(overall(p))} ${potentialStars(p)}</div>
+      <div class="small">Cette saison : ${p.season.apps} match${p.season.apps > 1 ? 's' : ''}, ${p.season.goals} but${p.season.goals > 1 ? 's' : ''}</div></div></div>
+    <div class="attrs">${ATTRS.map((a) => `<span>${ATTR_LABEL[a]}</span><div class="bar"><i style="width:${p.attrs[a]}%"></i></div><b>${p.attrs[a]}</b>`).join('')}</div>
+    <div class="small muted">Valeur ${formatMoney(marketValue(p))} · salaire ${formatMoney(p.wage)} · contrat ${p.contract} an(s)<br>Carrière : ${p.career.reduce((t, c) => t + c.apps, 0) + p.season.apps} matchs, ${p.career.reduce((t, c) => t + c.goals, 0) + p.season.goals} buts</div>
+    <div class="row">
       <button class="btn btn--small" data-act="renew" data-id="${p.id}">PROLONGER 3 ANS</button>
-      <button class="btn btn--ghost btn--small" data-act="toggle-list" data-id="${p.id}">${p.listed ? 'RETIRER DE LA VENTE' : 'METTRE EN VENTE'}</button>
-      <button class="btn btn--corail btn--small" data-act="release" data-id="${p.id}">LIBÉRER</button>
+      <button class="btn btn--blanc btn--small" data-act="toggle-list" data-id="${p.id}">${p.listed ? 'RETIRER DE L\'ÉCHANGE' : 'METTRE À L\'ÉCHANGE'}</button>
+      <button class="btn btn--rouge btn--small" data-act="release" data-id="${p.id}">DÉCOLLER</button>
     </div></div>`;
 }
 
@@ -71,8 +85,8 @@ export function tacticsTab(app: App): string {
   const bench = me.squad.filter((id) => !me.lineup.includes(id)).map((id) => st.players[id]!);
   return `
     <div class="col-8 panel"><h3 class="h3">COMPOSITION · ${me.formation}</h3>
-      <p class="small muted" style="margin-top:0">Touchez un titulaire puis un remplaçant (ou un autre titulaire) pour les échanger.</p>
-      <div class="pitch-mini" data-testid="lineup">
+      <p class="small muted">Touche un titulaire puis un remplaçant (ou un autre titulaire) pour les échanger.</p>
+      <div class="pitch-mini" data-testid="lineup"><div class="pitch-mini__zone">
         ${me.lineup
           .map((id, i) => {
             const p = st.players[id]!;
@@ -80,20 +94,20 @@ export function tacticsTab(app: App): string {
             const role = roles[i]!;
             const fit = overall({ pos: role, attrs: p.attrs });
             return `<button class="slot ${pick === i ? 'pick' : ''}" style="left:${(sp.x + 1) * 50}%;top:${(sp.y + 1) * 50}%" data-act="slot" data-i="${i}">
-              <span class="dot" style="background:${role === 'GK' ? me.keeperKit : me.kit.primary};color:${role === 'GK' ? '#0b1230' : me.kit.secondary}">${p.number}</span>
-              <span class="nm">${esc(playerName(p))} · ${fit}${p.pos !== role ? ' ⚠' : ''}</span></button>`;
+              <span class="dot" style="background:${role === 'GK' ? me.keeperKit : me.kit.primary};color:${role === 'GK' ? '#0f2b5b' : me.kit.secondary}">${p.number}</span>
+              <span class="nm">${esc(p.last)} · ${fit}${p.pos !== role ? ' ⚠' : ''}</span></button>`;
           })
           .join('')}
-      </div>
-      <h4 class="h3" style="margin-top:14px;font-size:18px">REMPLAÇANTS</h4>
-      <div class="row">${bench.map((p) => `<button class="chip" style="padding:6px 10px" data-act="bench" data-id="${p.id}">${POS_LABEL[p.pos]} · ${esc(playerName(p))} · ${overall(p)}${p.injury ? ' 🚑' : ''}</button>`).join('') || '<span class="muted small">Aucun</span>'}</div>
-      <div class="row" style="margin-top:12px"><button class="btn btn--ghost btn--small" data-act="auto-lineup">COMPOSITION AUTOMATIQUE</button></div>
+      </div></div>
+      <h4 class="h4">REMPLAÇANTS</h4>
+      <div class="row">${bench.map((p) => `<button class="chip chip--banc" data-act="bench" data-id="${p.id}">${POS_LABEL[p.pos]} · ${esc(playerName(p))} · ${overall(p)}${p.injury ? ' ✚' : ''}</button>`).join('') || '<span class="muted small">Aucun</span>'}</div>
+      <div class="row"><button class="btn btn--blanc btn--small" data-act="auto-lineup">COMPOSITION AUTOMATIQUE</button></div>
     </div>
     <div class="col-4">
       <div class="panel"><h3 class="h3">FORMATION</h3><div class="seg">${FORMATION_IDS.map((f) => `<button class="${f === me.formation ? 'on' : ''}" data-act="formation" data-f="${f}">${f}</button>`).join('')}</div>
-        <h3 class="h3" style="margin-top:14px">MENTALITÉ</h3><div class="seg">${MENTALITY.map(([m, l]) => `<button class="${m === me.mentality ? 'on' : ''}" data-act="mentality" data-m="${m}">${l}</button>`).join('')}</div></div>
-      <div class="panel" style="margin-top:14px"><h3 class="h3">ENTRAÎNEMENT</h3>
-        ${TRAINING.map(([id, l, d]) => `<button class="card ${st.training === id ? 'sel' : ''}" style="width:100%;margin-bottom:6px;padding:10px" data-act="training" data-t="${id}"><b>${l}</b><span class="small muted">${d}</span></button>`).join('')}</div>
+        <h3 class="h3">MENTALITÉ</h3><div class="seg">${MENTALITY.map(([m, l]) => `<button class="${m === me.mentality ? 'on' : ''}" data-act="mentality" data-m="${m}">${l}</button>`).join('')}</div></div>
+      <div class="panel"><h3 class="h3">ENTRAÎNEMENT</h3>
+        ${TRAINING.map(([id, l, d]) => `<button class="card card--ligne ${st.training === id ? 'sel' : ''}" data-act="training" data-t="${id}"><b>${l}</b><span class="small muted">${d}</span></button>`).join('')}</div>
     </div>`;
 }
 
@@ -101,6 +115,8 @@ export function registerSquad(app: App): void {
   app.on('sel-player', (el) => {
     app.ui.selPlayer = el.dataset.id;
     app.refresh();
+    // Sur un téléphone, la fiche est sous la planche : on l'amène à l'écran.
+    app.root.querySelector('[data-testid=player-card]')?.scrollIntoView({ block: 'nearest' });
   });
   app.on('renew', (el) => {
     const r = renewContract(app.career, el.dataset.id!);
@@ -123,7 +139,7 @@ export function registerSquad(app: App): void {
     if (app.ui.confirmRelease !== el.dataset.id) {
       app.ui.confirmRelease = el.dataset.id;
       const p = st.players[el.dataset.id!]!;
-      toast(`Indemnité : ${formatMoney(p.wage * 4 * p.contract)}. Touchez LIBÉRER à nouveau pour confirmer.`, 'mauvaise');
+      toast(`Indemnité : ${formatMoney(p.wage * 4 * p.contract)}. Touche DÉCOLLER à nouveau pour confirmer.`, 'mauvaise');
       return;
     }
     const r = releasePlayer(st, el.dataset.id!);
@@ -148,7 +164,7 @@ export function registerSquad(app: App): void {
   app.on('bench', (el) => {
     const pick = app.ui.pickSlot as number | undefined;
     if (pick === undefined) {
-      toast('Touchez d\'abord un titulaire sur le terrain', 'info');
+      toast('Touche d\'abord un titulaire sur le terrain', 'info');
       return;
     }
     const me = myClub(app.career);

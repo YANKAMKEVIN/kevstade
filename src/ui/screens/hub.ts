@@ -10,7 +10,8 @@ import { PROMOTED, RELEGATED, positionOf, standings } from '../../career/table';
 import type { CareerState, Fixture } from '../../career/types';
 import { myClub } from '../../career/world';
 import type { App } from '../../game/app';
-import { artBg, stadiumArt } from '../art';
+import { stadiumArt } from '../art';
+import { chapitre, photoStyle } from '../album/page';
 import { crestSvg } from '../crest';
 import { esc, ordinal } from '../dom';
 import { clubCell } from '../fmt';
@@ -45,20 +46,22 @@ export function hubFrame(app: App, body: string): string {
   const me = myClub(st);
   const pos = positionOf(st, st.clubId);
   const unread = unreadCount(st);
+  const page = TABS.findIndex(([id]) => id === app.tab);
+  const titre = TABS[page]?.[1] ?? '';
   return `
-  <section class="screen hub" style="${artBg(TAB_ART[app.tab] ?? 'bureau', 0.78)};background-attachment:fixed">
+  <section class="screen page hub">
     <div class="hub__head"><header class="hub__top">
-      <div class="hub__club">${crestSvg(me.crest, 44, me.name)}<div style="min-width:0"><div class="n">${esc(me.name)}</div><div class="d">${DIVISION_NAMES[me.division]} · Saison ${st.season} · ${ordinal(pos)}</div></div></div>
+      <div class="hub__club"><span class="hub__ecu">${crestSvg(me.crest, 40, me.name)}</span><div class="hub__nom"><div class="n">${esc(me.name)}</div><div class="d">${DIVISION_NAMES[me.division]} · Saison ${st.season} · ${ordinal(pos)}</div></div></div>
       <div class="hub__stats">
         <div><div class="v" data-testid="balance">${formatMoney(st.balance)}</div><div class="l">Caisse</div></div>
         <div class="hide-sm"><div class="v">${st.board}%</div><div class="l">Président</div></div>
         <div class="hide-sm"><div class="v">${Math.round(teamStrength(st, me))}</div><div class="l">Force</div></div>
       </div>
-      <button class="btn btn--ghost btn--small" data-act="hub-options" aria-label="Options">⚙</button>
-      <button class="btn btn--ghost btn--small" data-act="hub-quit" data-testid="quit">MENU</button>
+      <button class="btn btn--blanc btn--small btn--carre" data-act="hub-options" aria-label="Options">⚙</button>
+      <button class="btn btn--blanc btn--small" data-act="hub-quit" data-testid="quit">MENU</button>
     </header>
     <nav class="tabs">${TABS.map(([id, label]) => `<button class="tab ${app.tab === id ? 'on' : ''}" data-act="tab" data-tab="${id}" data-testid="tab-${id}">${label}${id === 'messages' && unread ? `<span class="badge">${unread}</span>` : ''}</button>`).join('')}</nav></div>
-    <div class="hub__body">${body}</div>
+    <div class="hub__body">${app.tab === 'accueil' ? '' : chapitre(TAB_ART[app.tab] ?? 'bureau', titre.toUpperCase(), page + 1)}${body}</div>
   </section>`;
 }
 
@@ -75,20 +78,20 @@ export function homeTab(app: App): string {
   const f = userFixture(st);
   let next = '';
   if (st.seasonOver) {
-    next = `<div class="next" style="${artBg('trophees', 0.5)}"><div class="next__comp">FIN DE SAISON ${st.season}</div><div style="grid-column:1/-1" class="h2">LE BILAN VOUS ATTEND</div><div class="next__actions"><button class="btn btn--big" data-act="season-end" data-testid="season-end">VOIR LE BILAN</button></div></div>`;
+    next = `<div class="next photo" style="${photoStyle('trophees')}"><div class="next__comp">FIN DE SAISON ${st.season}</div><div class="next__msg h2">LE BILAN VOUS ATTEND</div><div class="next__actions"><button class="btn btn--big" data-act="season-end" data-testid="season-end">VOIR LE BILAN</button></div></div>`;
   } else if (f && ev) {
     const home = st.clubs[f.home]!;
     const away = st.clubs[f.away]!;
     const art = stadiumArt(home.division < 0 ? 0 : home.division, f.comp === 'stars' && f.round === 3);
-    next = `<div class="next" style="${artBg(art, 0.45)}" data-testid="next-match">
+    next = `<div class="next photo" style="${photoStyle(art)}" data-testid="next-match">
       <div class="next__comp">${esc(compLabel(f, st))} · ${f.home === st.clubId ? 'DOMICILE' : 'EXTÉRIEUR'}</div>
-      <div class="next__team">${crestSvg(home.crest, 72, home.name)}<div class="n">${esc(home.name)}</div><div class="small muted">Force ${Math.round(teamStrength(st, home))}</div></div>
+      <div class="next__team"><span class="ecu">${crestSvg(home.crest, 64, home.name)}</span><div class="n">${esc(home.name)}</div><div class="f">Force ${Math.round(teamStrength(st, home))}</div></div>
       <div class="next__vs">VS</div>
-      <div class="next__team">${crestSvg(away.crest, 72, away.name)}<div class="n">${esc(away.name)}</div><div class="small muted">Force ${Math.round(teamStrength(st, away))}</div></div>
-      <div class="next__actions"><button class="btn btn--big" data-act="play-match" data-testid="play-match">JOUER LE MATCH</button><button class="btn btn--ghost" data-act="sim-match" data-testid="sim-match">SIMULER</button></div>
+      <div class="next__team"><span class="ecu">${crestSvg(away.crest, 64, away.name)}</span><div class="n">${esc(away.name)}</div><div class="f">Force ${Math.round(teamStrength(st, away))}</div></div>
+      <div class="next__actions"><button class="btn btn--big" data-act="play-match" data-testid="play-match">ENTRER AU STADE</button><button class="btn btn--blanc" data-act="sim-match" data-testid="sim-match">SIMULER</button></div>
     </div>`;
   } else if (ev) {
-    next = `<div class="next" style="${artBg('vestiaire', 0.55)}"><div class="next__comp">${esc(ev.label)}</div><div style="grid-column:1/-1">Votre club n'est pas concerné par ce tour. Les autres matchs se jouent sans vous.</div><div class="next__actions"><button class="btn btn--big" data-act="sim-match" data-testid="advance">AVANCER</button></div></div>`;
+    next = `<div class="next photo" style="${photoStyle('vestiaire')}"><div class="next__comp">${esc(ev.label)}</div><div class="next__msg">Votre club n'est pas concerné par ce tour. Les autres matchs se jouent sans vous.</div><div class="next__actions"><button class="btn btn--big" data-act="sim-match" data-testid="advance">AVANCER</button></div></div>`;
   }
   const table = standings(st, me.division);
   const myIdx = table.findIndex((r) => r.clubId === st.clubId);
@@ -97,15 +100,15 @@ export function homeTab(app: App): string {
   const progress = st.calendar.length ? st.eventIndex / st.calendar.length : 0;
   return `
     <div class="col-8">${next}
-      <div class="panel" style="margin-top:14px"><div class="row"><h3 class="h3 grow" style="margin:0">SAISON ${st.season}</h3><span class="small muted">${st.eventIndex} / ${st.calendar.length} rendez-vous</span></div>
-      <div class="bar" style="margin:10px 0 4px"><i style="width:${Math.round(progress * 100)}%"></i></div>
+      <div class="panel"><div class="row"><h3 class="h3">SAISON ${st.season}</h3><span class="spacer"></span><span class="small muted">${st.eventIndex} / ${st.calendar.length} rendez-vous</span></div>
+      <div class="bar bar--saison"><i style="width:${Math.round(progress * 100)}%"></i></div>
       <div class="small muted">Objectifs : ${st.objectives.map((o) => esc(o.label)).join(' · ')}</div></div>
     </div>
     <div class="col-4">
-      <div class="panel"><h3 class="h3">CLASSEMENT</h3>${miniTable(st, around, me.division)}<button class="btn btn--ghost btn--small" style="margin-top:8px" data-act="tab" data-tab="classement">TOUT LE CLASSEMENT</button></div>
-      <div class="panel" style="margin-top:14px"><h3 class="h3">TITULAIRES · ${FORMATIONS[me.formation] ? me.formation : ''}</h3>
-        ${lineup.map((p) => `<div class="row small" style="justify-content:space-between;padding:3px 0"><span>${esc(playerName(p))}</span><span class="muted">${overall(p)}</span></div>`).join('')}
-        <button class="btn btn--ghost btn--small" style="margin-top:8px" data-act="tab" data-tab="tactique">TACTIQUE</button></div>
+      <div class="panel"><h3 class="h3">CLASSEMENT</h3>${miniTable(st, around, me.division)}<button class="btn btn--blanc btn--small" data-act="tab" data-tab="classement">TOUT LE CLASSEMENT</button></div>
+      <div class="panel"><h3 class="h3">TITULAIRES · ${FORMATIONS[me.formation] ? me.formation : ''}</h3>
+        ${lineup.map((p) => `<div class="ligne"><span>${esc(playerName(p))}</span><b>${overall(p)}</b></div>`).join('')}
+        <button class="btn btn--blanc btn--small" data-act="tab" data-tab="tactique">TACTIQUE</button></div>
     </div>
     <div class="col-12 panel"><h3 class="h3">DERNIÈRES NOUVELLES</h3>${st.news.slice(0, 4).map((n) => `<div class="news-item ${n.read ? '' : 'unread'}"><i class="ic ${n.tone}"></i><div><div class="t1">${esc(n.title)}</div><div class="small muted">${esc(n.body)}</div></div></div>`).join('') || '<p class="muted">Rien de neuf.</p>'}</div>`;
 }
@@ -130,7 +133,7 @@ export function standingsTab(app: App): string {
     .slice(0, 8);
   return `
     <div class="col-8 panel">
-      <div class="row" style="margin-bottom:10px"><h3 class="h3 grow" style="margin:0">${DIVISION_NAMES[div]} <span class="muted small" style="font-family:var(--texte)">· ${DIVISION_SUBTITLES[div]}</span></h3>
+      <div class="row"><h3 class="h3">${DIVISION_NAMES[div]}</h3><span class="muted small grow">${DIVISION_SUBTITLES[div]}</span>
         <div class="seg">${[0, 1, 2, 3].map((d) => `<button class="${d === div ? 'on' : ''}" data-act="view-div" data-div="${d}">D${d + 1}</button>`).join('')}</div></div>
       <div class="scroll-x"><table class="t" data-testid="standings"><tr><th>#</th><th>Club</th><th class="num">J</th><th class="num">G</th><th class="num">N</th><th class="num">P</th><th class="num">BP</th><th class="num">BC</th><th class="num">Diff</th><th class="num">Pts</th><th>Forme</th></tr>
       ${rows
@@ -167,7 +170,7 @@ export function cupsTab(app: App): string {
         const fx = st.fixtures.filter((f) => f.comp === comp && f.round === i + 1);
         if (!fx.length) return '';
         const shown = comp === 'cup' && i === 0 ? fx.filter((f) => f.home === st.clubId || f.away === st.clubId || st.clubs[f.home]!.division === 0) : fx;
-        return `<h4 style="margin:12px 0 4px;font-family:var(--titre);letter-spacing:1px;color:var(--turquoise)">${n}</h4><table class="t">${shown.map((f) => fixtureLine(st, f)).join('')}</table>`;
+        return `<h4 class="h4">${n}</h4><table class="t">${shown.map((f) => fixtureLine(st, f)).join('')}</table>`;
       })
       .join('');
     return `<div class="col-6 panel"><h3 class="h3">${title}</h3>${rounds || '<p class="muted">Pas encore de tirage.</p>'}</div>`;
@@ -175,7 +178,7 @@ export function cupsTab(app: App): string {
   const inStars = st.starsClubs.includes(st.clubId);
   const upcoming = st.calendar.slice(st.eventIndex, st.eventIndex + 6);
   return `
-    <div class="col-12 panel"><h3 class="h3">PROCHAINS RENDEZ-VOUS</h3><div class="row">${upcoming.map((e, i) => `<span class="chip ${i === 0 ? 'chip--jaune' : e.comp === 'league' ? '' : e.comp === 'cup' ? 'chip--turq' : 'chip--corail'}">${esc(e.label)}</span>`).join('') || '<span class="muted">Saison terminée</span>'}</div></div>
+    <div class="col-12 panel"><h3 class="h3">PROCHAINS RENDEZ-VOUS</h3><div class="row">${upcoming.map((e, i) => `<span class="chip ${i === 0 ? 'chip--jaune' : e.comp === 'league' ? '' : e.comp === 'cup' ? 'chip--nuit' : 'chip--rouge'}">${esc(e.label)}</span>`).join('') || '<span class="muted">Saison terminée</span>'}</div></div>
     ${block('cup', CUP_ROUND_NAMES, CUP_NAME.toUpperCase())}
     ${block('stars', STARS_ROUND_NAMES, `${STARS_NAME.toUpperCase()}${inStars ? '' : ' (non qualifié)'}`)}`;
 }

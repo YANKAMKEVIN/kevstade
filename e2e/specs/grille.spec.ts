@@ -26,7 +26,7 @@ async function touch(cdp: CDPSession, x: number, y: number, dx = 0, dy = 0): Pro
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-/** Textes visibles de l'écran dont le contraste, alpha composé sur la nuit, reste sous 4,5:1. */
+/** Textes visibles de l'écran dont le contraste, alpha composé sur le bleu nuit de la couverture, reste sous 4,5:1. */
 const lowContrast = (page: Page) =>
   page.evaluate(() => {
     const rgba = (s: string) => {
@@ -50,7 +50,7 @@ const lowContrast = (page: Page) =>
         const b = rgba(c.backgroundColor);
         if (b[3]! > 0) layers.push(b);
       }
-      let bg = [11, 18, 48];
+      let bg = [15, 43, 91];
       for (const l of layers.reverse()) bg = bg.map((v, i) => v * (1 - l[3]!) + l[i]! * l[3]!);
       const fg0 = rgba(getComputedStyle(el).color);
       const a = fg0[3]! * op;
@@ -88,19 +88,28 @@ test('grille : un bouton sous le pouce, premier geste guidé en moins de 10 s, f
   const play = tid(page, 'play');
   const box = (await play.boundingBox())!;
   const centre = (box.y + box.height / 2) / h;
-  expect(box.width, 'largeur du bouton JOUER').toBeGreaterThanOrEqual(240);
-  expect(box.height, 'hauteur du bouton JOUER').toBeGreaterThanOrEqual(52);
+  expect(box.width, 'largeur de la pochette COUP D’ENVOI').toBeGreaterThanOrEqual(240);
+  expect(box.height, 'hauteur de la pochette COUP D’ENVOI').toBeGreaterThanOrEqual(52);
   expect(centre, `centre du bouton à ${(centre * 100).toFixed(1)} %`).toBeGreaterThanOrEqual(0.72);
   expect(centre).toBeLessThanOrEqual(0.79);
-  // Une seule couleur d'action : tout le reste est discret (fond translucide).
+  // Une seule couleur d'action : la pochette jaune ; tout le reste est en vignettes de papier clair.
   const fills = await page.locator('#ui .title__more .btn').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
   expect(fills.length).toBe(4);
-  for (const f of fills) expect(f).toMatch(/rgba\(.*, 0\.1\)/);
+  const action = await play.evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(action).toBe('rgb(247, 212, 23)');
+  for (const f of fills) expect(f).toBe('rgb(238, 242, 250)');
+  // Le verbe de l'album, sur la pochette crantée (clip-path), et le reflet qui passe dessus au repos.
+  await expect(play).toHaveText("COUP D'ENVOI");
+  expect(await play.evaluate((e) => getComputedStyle(e).clipPath)).toContain('polygon');
+  expect(await play.evaluate((e) => getComputedStyle(e, '::before').animationName)).toBe('reflet');
+  // Titre en Bangers, texte courant en Rubik, toutes deux chargées depuis l'appli.
+  expect(await page.locator('.title__logo .name').evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Bangers');
+  expect(await page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('40px Bangers') && document.fonts.check('500 16px Rubik')))).toBe(true);
   expect(await lowContrast(page), 'textes de l’accueil').toEqual([]);
   expect(await smallTargets(page), 'cibles de l’accueil').toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 
-  // Un seul toucher avant de jouer : JOUER lance directement le premier match.
+  // Un seul toucher avant de jouer : COUP D'ENVOI lance directement le premier match.
   let taps = 0;
   await play.tap();
   taps++;
@@ -183,5 +192,7 @@ test('grille : en mouvement réduit, la fin de match arrive d’un coup', async 
   const names = await page.locator('#ui .enfile').evaluateAll((els) => els.map((e) => getComputedStyle(e).animationName));
   expect(names.length).toBeGreaterThan(0);
   for (const n of names) expect(n).toBe('none');
+  // Le reflet des vignettes brillantes ne bouge plus non plus.
+  expect(await page.locator('#ui .btn--big').first().evaluate((e) => getComputedStyle(e, '::before').animationName)).toBe('none');
   await ctx.close();
 });

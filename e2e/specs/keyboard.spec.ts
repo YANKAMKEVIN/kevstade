@@ -50,6 +50,15 @@ test.describe('clavier', () => {
     });
     expect(shadow.tag).toBe('BUTTON');
     expect(shadow.shadow !== 'none' || shadow.outline !== 'none').toBe(true);
+    // Le bord de la vignette change au focus : au repos (focus retiré), il n'a pas le même aspect.
+    const repos = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      el.blur();
+      const out = { shadow: getComputedStyle(el).boxShadow, outline: getComputedStyle(el).outlineStyle };
+      el.focus();
+      return out;
+    });
+    expect(shadow.shadow !== repos.shadow || shadow.outline !== repos.outline).toBe(true);
     // Les sélecteurs d'options aussi (pas d'indicateur supprimé sans remplacement).
     await tid(page, 'options').click();
     await waitScreen(page, 'options');
@@ -72,7 +81,7 @@ test.describe('clavier', () => {
     const errors = watchErrors(page);
     await page.goto('/');
     await waitScreen(page, 'title');
-    // Premier appui : l'action principale (JOUER, depuis la 1.3.0), puis le menu discret en dessous.
+    // Premier appui : l'action principale (COUP D'ENVOI), puis le menu discret en dessous.
     await page.keyboard.press('ArrowDown');
     expect(await focused(page)).toEqual({ id: 'play', visible: true });
     await page.keyboard.press('ArrowDown');
@@ -188,7 +197,7 @@ test.describe('clavier', () => {
     await page.keyboard.down('Enter');
     await hooks(page, (h) => h.simulateRest());
     await waitScreen(page, 'result');
-    // Le focus est sur REJOUER : la répétition de la touche tenue ne doit pas le valider.
+    // Le focus est sur REVANCHE : la répétition de la touche tenue ne doit pas le valider.
     await expect(page.locator('[data-act="f-go"]')).toBeFocused();
     for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');

@@ -1,0 +1,67 @@
+/* Album de vignettes : pendant le match. Le score, le chrono et les commandes sont des vignettes
+   opaques posées sur le terrain : ni flou d'arrière-plan, ni animation qui recalcule la mise en page. */
+
+.hud { position: absolute; inset: 0; pointer-events: none; }
+/* Tableau d'affichage : deux vignettes d'équipe, le score sur une vignette jaune, le chrono en onglet. */
+.hud__score { position: absolute; top: max(8px, var(--safe-t)); left: 50%; transform: translateX(-50%) rotate(-1deg); display: flex; align-items: center; gap: 3px; font-family: var(--titre); }
+.hud__team { display: flex; align-items: center; gap: 7px; padding: 5px 10px 2px; background-color: var(--blanc); color: var(--nuit); font-size: 21px; letter-spacing: 1px; line-height: 1; border-radius: 3px; box-shadow: 0 0 0 1px var(--decoupe), 0 2px 0 rgba(10, 31, 69, .5); }
+.hud__team .kit { width: 8px; height: 20px; margin-top: -3px; border-radius: 1px; border: 1px solid var(--decoupe); }
+.hud__goals { display: flex; align-items: center; gap: 6px; padding: 4px 12px 0; background-color: var(--jaune); color: var(--nuit); font-size: 30px; line-height: 1; border: 3px solid var(--blanc); border-radius: 4px; box-shadow: 0 0 0 1px var(--decoupe), 0 2px 0 rgba(10, 31, 69, .5); transform: rotate(2deg); }
+.hud__tiret { font-size: .75em; }
+.hud__clock { position: absolute; top: calc(100% + 1px); left: 50%; transform: translateX(-50%) rotate(1deg); padding: 3px 9px 0; background-color: var(--nuit); color: var(--blanc); font-size: 15px; letter-spacing: .5px; line-height: 1.1; border: 2px solid var(--blanc); border-top: 0; border-radius: 0 0 4px 4px; }
+/* Jauge Éclair : une bande à remplir ; pleine, le reflet passe dessus. */
+.hud__eclair { position: absolute; top: max(60px, calc(var(--safe-t) + 54px)); width: 150px; display: flex; flex-direction: column; gap: 3px; font-family: var(--titre); font-size: 15px; letter-spacing: 1px; color: var(--blanc); text-shadow: 1px 1px 0 var(--nuit-2), -1px 1px 0 var(--nuit-2), 1px -1px 0 var(--nuit-2), -1px -1px 0 var(--nuit-2); }
+.hud__eclair--a { left: max(14px, var(--safe-l)); }
+.hud__eclair--b { right: max(14px, var(--safe-r)); text-align: right; }
+.gauge { position: relative; height: 13px; background-color: var(--nuit-2); border: 2px solid var(--blanc); border-radius: 3px; overflow: hidden; }
+.gauge > i { display: block; height: 100%; width: 100%; background-color: var(--jaune); transform: scaleX(0); transform-origin: left center; transition: transform .2s; }
+.hud__eclair--b .gauge > i { transform-origin: right center; }
+.hud__pause { position: absolute; top: max(8px, var(--safe-t)); right: max(10px, var(--safe-r)); pointer-events: auto; width: 48px; height: 48px; padding: 0; background-color: var(--blanc); font-family: var(--texte); font-size: 16px; --tilt: 3deg; }
+.hud__pause:focus-visible { outline: none; box-shadow: inset 0 0 0 4px var(--rouge); }
+.hud__banner { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-family: var(--titre); font-size: clamp(56px, 13vw, 160px); letter-spacing: 4px; line-height: 1; color: var(--jaune); text-shadow: var(--contour), 6px 7px 0 var(--rouge); opacity: 0; transform: scale(.6) rotate(-4deg); transition: opacity .25s, transform .25s cubic-bezier(.2, 1.6, .4, 1); }
+.hud__banner.show { opacity: 1; transform: scale(1) rotate(-4deg); }
+.hud__banner small { display: block; margin-top: .2em; font-size: .26em; letter-spacing: 2px; color: var(--blanc); text-shadow: var(--contour); }
+.hud__help { position: absolute; bottom: max(12px, var(--safe-b)); left: 12px; padding: 4px 10px; font-size: 12px; font-weight: 500; color: var(--nuit); background-color: var(--blanc); border: 1px solid var(--decoupe); border-radius: 3px; transform: rotate(-.6deg); }
+.hud__fps { position: absolute; bottom: 8px; right: 10px; font: 12px monospace; color: var(--blanc); }
+
+/* Pause : une page de l'album posée sur le match. */
+.overlay { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; place-items: safe center; overflow-y: auto; padding: 16px; pointer-events: auto; background-color: rgba(10, 31, 69, .84); background-image: var(--trame-claire); background-size: 12px 12px; }
+.pause { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: min(92vw, 340px); max-width: 480px; padding: 18px 18px 12px; text-align: center; background-image: var(--trame); background-size: 10px 10px; border-width: 0; box-shadow: 0 0 0 5px var(--blanc), 0 0 0 6px var(--nuit-2), 6px 10px 0 rgba(10, 31, 69, .6); transform: rotate(-.8deg); }
+.pause__titre { color: var(--nuit); }
+.pause p { margin: 0; }
+.pause .btn { --tilt: -.5deg; }
+.pause .btn + .btn { --tilt: .5deg; }
+
+/* Commandes tactiles : la case en pointillés du joystick, et quatre vignettes collées de travers. */
+.touch { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.touch__stick-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 62%; pointer-events: auto; touch-action: none; }
+.touch--gaucher .touch__stick-zone { left: auto; right: 0; }
+.touch__stick { position: absolute; left: 22%; top: 60%; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background-color: rgba(10, 31, 69, .35); border: 3px dashed var(--blanc); opacity: .6; transition: opacity .15s; }
+.touch__stick.on { opacity: 1; }
+.touch__knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background-color: var(--jaune); border: 4px solid var(--blanc); box-shadow: 0 0 0 1px var(--decoupe), 0 3px 0 rgba(10, 31, 69, .45); }
+.touch__buttons { position: absolute; right: max(14px, var(--safe-r)); bottom: max(16px, var(--safe-b)); width: 220px; height: 200px; pointer-events: none; }
+.touch--gaucher .touch__buttons { right: auto; left: max(14px, var(--safe-l)); }
+.tb { position: absolute; pointer-events: auto; touch-action: none; padding: 4px 0 0; font-family: var(--titre); letter-spacing: 1px; line-height: 1; border: 4px solid var(--blanc); border-radius: 14px; box-shadow: 0 0 0 1px var(--decoupe), 0 4px 0 rgba(10, 31, 69, .5); transform: rotate(var(--tilt, 0deg)); }
+.tb.down { transform: rotate(var(--tilt, 0deg)) scale(.92); box-shadow: 0 0 0 1px var(--decoupe), 0 1px 0 rgba(10, 31, 69, .5); }
+.tb--tir { right: 0; bottom: 30px; width: 96px; height: 96px; background-color: var(--rouge); color: var(--blanc); font-size: 31px; --tilt: 4deg; }
+.tb--passe { right: 106px; bottom: 0; width: 80px; height: 80px; background-color: var(--jaune); color: var(--nuit); font-size: 22px; --tilt: -5deg; }
+.tb--lob { right: 116px; bottom: 94px; width: 62px; height: 62px; background-color: var(--nuit); color: var(--blanc); font-size: 19px; --tilt: 6deg; }
+.tb--sprint { right: 18px; bottom: 140px; width: 66px; height: 58px; background-color: var(--blanc); color: var(--nuit); font-size: 15px; --tilt: -4deg; }
+.rotate-hint { position: absolute; inset: 0; display: none; place-items: center; text-align: center; background-color: var(--nuit); background-image: var(--trame-claire); background-size: 12px 12px; color: var(--blanc); z-index: 6; padding: 24px; font-family: var(--titre); font-size: 32px; letter-spacing: 1px; pointer-events: auto; }
+@media (orientation: portrait) and (pointer: coarse) { body[data-screen='match'] .rotate-hint { display: grid; } }
+
+/* ---------- Main fantôme du premier geste : la consigne est une étiquette jaune collée ---------- */
+.guide { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.guide[hidden] { display: none; }
+.guide__hand { position: absolute; left: var(--gx, 50%); top: var(--gy, 50%); width: 76px; height: 76px; margin: -10px 0 0 -30px; fill: var(--blanc); stroke: var(--nuit-2); stroke-width: 2.5; animation: guide-tap 1.1s ease-in-out infinite; }
+.guide[data-target='stick'] .guide__hand { animation-name: guide-drag; animation-duration: 1.4s; }
+@keyframes guide-tap { 0%, 100% { transform: translateY(10px) scale(1); } 45% { transform: translateY(0) scale(.88); } }
+@keyframes guide-drag { 0% { transform: translate(0, 8px); } 15% { transform: translate(0, 0) scale(.9); } 70% { transform: translate(42px, -26px) scale(.9); } 100% { transform: translate(42px, -26px); opacity: 0; } }
+.guide__bulle { position: absolute; left: var(--gx, 50%); top: var(--gy, 50%); transform: translate(54px, -110%) rotate(-2deg); margin: 0; max-width: min(62vw, 300px); padding: 10px 14px 8px; background-color: var(--jaune); color: var(--nuit); border: 4px solid var(--blanc); border-radius: 4px; box-shadow: 0 0 0 1px var(--decoupe), 0 4px 0 rgba(10, 31, 69, .5); font-family: var(--texte); font-size: 18px; font-weight: 700; line-height: 1.2; }
+.guide--droite .guide__bulle { transform: translate(calc(-100% - 40px), -130%) rotate(-2deg); }
+/* Le reste s'assombrit (filter : jamais opacity, qu'une animation d'entrée écraserait), la cible s'éclaire. */
+body.guide-on #game { filter: brightness(.55) saturate(.75); }
+body.guide-on .hud__score, body.guide-on .hud__eclair { filter: brightness(.6); }
+.touch[data-guide] .tb:not(.guide-target) { filter: brightness(.45) saturate(.6); }
+.touch[data-guide] .guide-target { opacity: 1; box-shadow: 0 0 0 4px var(--jaune), 0 0 0 8px var(--blanc); }
+@media (prefers-reduced-motion: reduce) { .guide__hand { animation: none; } }
