@@ -53,9 +53,9 @@ try {
   await until(page, 'le jeu démarre', () => !!window.__kevstade && document.body.dataset.screen === 'title' && !!document.querySelector('[data-testid=new-career]'), 60000);
   check(true, `appli ouverte et écran titre affiché en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   // Charge les polices depuis les fichiers de l'appli (elles ne sont lues qu'à leur premier usage).
-  await page.evaluate(() => Promise.all(['400 20px "Bebas Neue"', '600 20px Barlow', '800 20px "Barlow Condensed"'].map((f) => document.fonts.load(f))).then(() => document.fonts.ready)).catch(() => {});
+  await page.evaluate(() => Promise.all(['400 20px Bangers', '400 20px Rubik', '700 20px Rubik'].map((f) => document.fonts.load(f))).then(() => document.fonts.ready)).catch(() => {});
   check(
-    await page.evaluate(() => ['Bebas Neue', 'Barlow', 'Barlow Condensed'].every((n) => [...document.fonts].some((f) => f.family.replace(/"/g, '') === n && f.status === 'loaded'))),
+    await page.evaluate(() => ['Bangers', 'Rubik'].every((n) => [...document.fonts].some((f) => f.family.replace(/"/g, '') === n && f.status === 'loaded'))),
     'polices embarquées chargées (hors ligne)',
   );
   check(await page.evaluate(() => window.Capacitor?.isNativePlatform() && document.documentElement.classList.contains('natif')), 'pont natif Capacitor actif');

@@ -7,7 +7,7 @@ import { MatchRunner } from '../../game/matchRunner';
 import { friendlyNext, reportFromMatch, verdictOf } from '../../game/praise';
 import type { MatchState } from '../../match/types';
 import { themeFor } from '../../render/theme';
-import { artBg } from '../art';
+import { enTete, photoStyle } from '../album/page';
 import { crestSvg } from '../crest';
 import { esc } from '../dom';
 import { nextLine, verdictHead } from '../verdict';
@@ -35,31 +35,30 @@ export function showFriendly(app: App): void {
   picks(app);
   const w = getWorld();
   const card = (c: Club, which: 'fa' | 'fb'): string =>
-    `<button class="card ${app.ui[which] === c.id ? 'sel' : ''}" style="padding:8px" data-act="f-pick" data-w="${which}" data-id="${c.id}"><div class="row">${crestSvg(c.crest, 30, c.name)}<div class="grow"><b class="small">${esc(c.name)}</b><div class="small muted">Force ${Math.round(teamStrength(w, c))}</div></div></div></button>`;
+    `<button class="card card--club ${app.ui[which] === c.id ? 'sel' : ''}" data-act="f-pick" data-w="${which}" data-id="${c.id}">${crestSvg(c.crest, 30, c.name)}<span class="grow"><b class="small">${esc(c.name)}</b><span class="small muted">Force ${Math.round(teamStrength(w, c))}</span></span></button>`;
   app.show('friendly', () => `
-    <section class="screen" style="${artBg('stade_d1', 0.65)}">
-      <div class="row"><button class="btn btn--ghost btn--small" data-act="title">← RETOUR</button><div class="spacer"></div><button class="btn btn--big" data-act="f-go" data-testid="friendly-go">JOUER</button></div>
-      <h1 class="h1" style="margin:14px 0">MATCH RAPIDE</h1>
-      <div class="hub__body" style="padding:0">
-        <div class="col-6 panel"><h3 class="h3">TON ÉQUIPE</h3><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${list.map((c) => card(c, 'fa')).join('')}</div></div>
-        <div class="col-6 panel"><h3 class="h3">ADVERSAIRE</h3><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${list.map((c) => card(c, 'fb')).join('')}</div></div>
+    <section class="screen page">
+      ${enTete({ art: 'stade_d1', titre: 'MATCH RAPIDE', retour: 'data-act="title"', action: '<button class="btn btn--big" data-act="f-go" data-testid="friendly-go">COUP D\'ENVOI</button>' })}
+      <div class="hub__body hub__body--nu">
+        <div class="col-6 panel"><h3 class="h3">TON ÉQUIPE</h3><div class="cards cards--clubs">${list.map((c) => card(c, 'fa')).join('')}</div></div>
+        <div class="col-6 panel"><h3 class="h3">ADVERSAIRE</h3><div class="cards cards--clubs">${list.map((c) => card(c, 'fb')).join('')}</div></div>
       </div>
     </section>`);
 }
 
-/** Écran de fin du match rapide : verdict, performance, statistiques, puis la suite ; REJOUER d'un toucher. */
+/** Écran de fin du match rapide : verdict, performance, statistiques, puis la suite ; REVANCHE d'un toucher. */
 function showFriendlyResult(app: App, a: Club, b: Club, s: MatchState): void {
   const r = reportFromMatch(s, 0, b.name);
   const head = verdictHead(s.config.seed, r);
   const v = verdictOf(r);
   const hasCareer = app.store.summaries().some(Boolean);
-  app.show('result', () => `<section class="screen versus" style="${artBg(v === 'victoire' ? 'trophees' : 'vestiaire', 0.6)}" data-testid="result">
-    <div class="h2 enfile" style="--i:0;margin:0">MATCH RAPIDE</div>
+  app.show('result', () => `<section class="screen couverture versus" data-testid="result">
+    <div class="chip chip--billet enfile" style="--i:0">MATCH RAPIDE</div>
     ${head.title}
-    <div class="versus__row enfile" style="--i:1"><div class="versus__team">${crestSvg(a.crest, 90, a.name)}<div class="n">${esc(a.name)}</div></div><div class="score-big" data-testid="score">${s.score[0]} - ${s.score[1]}</div><div class="versus__team">${crestSvg(b.crest, 90, b.name)}<div class="n">${esc(b.name)}</div></div></div>
+    <div class="versus__row photo enfile" style="--i:1;${photoStyle(v === 'victoire' ? 'trophees' : 'vestiaire')}"><div class="versus__team"><span class="ecu">${crestSvg(a.crest, 76, a.name)}</span><div class="n">${esc(a.name)}</div></div><div class="score-big" data-testid="score">${s.score[0]} - ${s.score[1]}</div><div class="versus__team"><span class="ecu">${crestSvg(b.crest, 76, b.name)}</span><div class="n">${esc(b.name)}</div></div></div>
     ${head.line}
     ${nextLine(3, friendlyNext(hasCareer, v))}
-    <div class="row" style="justify-content:center"><button class="btn btn--big" data-act="f-go">REJOUER</button><button class="btn btn--ghost" data-act="friendly">CHANGER D'ÉQUIPES</button><button class="btn btn--ghost" data-act="title" data-testid="to-title">MENU</button></div></section>`);
+    <div class="row versus__actions"><button class="btn btn--big" data-act="f-go">REVANCHE</button><button class="btn btn--blanc" data-act="friendly">CHANGER D'ÉQUIPES</button><button class="btn btn--blanc" data-act="title" data-testid="to-title">MENU</button></div></section>`);
   if (v === 'victoire') app.sound.confirm();
 }
 
@@ -84,7 +83,7 @@ export function startFriendly(app: App, hooks: MatchHooks, label = 'Match rapide
 }
 
 /**
- * JOUER, à l'accueil d'un joueur sans carrière : le match commence d'un seul toucher. Le tout premier
+ * COUP D'ENVOI, à l'accueil d'un joueur sans carrière : le match commence d'un seul toucher. Le tout premier
  * (main fantôme) oppose le meilleur club au plus modeste, pour apprendre le geste sans être écrasé.
  */
 export function quickPlay(app: App, hooks: MatchHooks): void {

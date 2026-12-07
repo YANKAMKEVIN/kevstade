@@ -1,0 +1,58 @@
+/* Album de vignettes : jetons de design, base et lettrage.
+   Les quatre couleurs de la planche (jaune, bleu nuit, blanc, rouge), puis leurs dérivées utilitaires. */
+:root {
+  --jaune: #f7d417;
+  --nuit: #0f2b5b;
+  --blanc: #ffffff;
+  --rouge: #d7263d;
+  --nuit-2: #0a1f45;
+  --rouge-2: #b01b30;
+  --vert: #0b7a43;
+  --gris: #5b6b8c;
+  --bleu: #2f5fb3;
+  --ciel: #8fb8ff;
+  --encre-2: #45587f;
+  --papier-2: #eef2fa;
+  --papier-3: #cfdaf0;
+  --surligne: #fff6bf;
+  --decoupe: rgba(10, 31, 69, .45);
+  --titre: 'Bangers', 'Arial Narrow Bold', Impact, sans-serif;
+  --texte: 'Rubik', system-ui, sans-serif;
+  /* Contour de lettrage d'autocollant : liseré bleu nuit puis ombre rouge décalée. */
+  --contour: -2px -2px 0 var(--nuit-2), 2px -2px 0 var(--nuit-2), -2px 2px 0 var(--nuit-2), 2px 2px 0 var(--nuit-2), 0 -2px 0 var(--nuit-2), 0 2px 0 var(--nuit-2), -2px 0 0 var(--nuit-2), 2px 0 0 var(--nuit-2);
+  --trame: radial-gradient(rgba(15, 43, 91, .1) 1.3px, transparent 1.7px);
+  --trame-claire: radial-gradient(rgba(143, 184, 255, .2) 1.4px, transparent 1.9px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--nuit); color: var(--blanc); font-family: var(--texte); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+body { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+input, select { font: inherit; }
+#game { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; z-index: 0; }
+body:not([data-screen='match']) #game { visibility: hidden; }
+#ui { position: fixed; inset: 0; z-index: 2; overflow: hidden; }
+.loader { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--titre); font-size: clamp(44px, 12vw, 72px); letter-spacing: 3px; color: var(--jaune); text-shadow: var(--contour), 5px 6px 0 var(--rouge); background-color: var(--nuit); background-image: var(--trame-claire); background-size: 12px 12px; z-index: 10; transition: opacity .4s; }
+.loader.done { opacity: 0; pointer-events: none; }
+
+/* ---------- Lettrage ---------- */
+.h1 { font-family: var(--titre); font-weight: 400; font-size: clamp(32px, 6vw, 60px); letter-spacing: 1.5px; margin: 0; line-height: .95; }
+.h2 { font-family: var(--titre); font-weight: 400; font-size: clamp(24px, 3.4vw, 34px); letter-spacing: 1px; margin: 0 0 6px; line-height: 1; }
+/* Titre de rubrique : une étiquette bleu nuit collée de travers, qui dépasse du cadre. */
+.h3 { display: inline-block; font-family: var(--titre); font-weight: 400; font-size: 19px; letter-spacing: 1px; line-height: 1.1; margin: 0 0 10px; padding: 4px 12px 2px; color: var(--jaune); background-color: var(--nuit); border-radius: 2px; transform: rotate(-1.2deg); }
+.panel .h3 { margin-left: -20px; }
+.panel .row > .h3 { margin-bottom: 0; }
+.panel * + .h3 { margin-top: 16px; }
+.h4 { font-family: var(--titre); font-weight: 400; font-size: 17px; letter-spacing: 1px; margin: 14px 0 6px; color: var(--rouge-2); }
+.muted { color: var(--encre-2); }
+.small { font-size: 13px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.panel > .row { margin-bottom: 10px; }
+.panel > .row:last-child { margin: 12px 0 0; }
+.grow { flex: 1; }
+.spacer { flex: 1; }
+.scroll-x { overflow-x: auto; }

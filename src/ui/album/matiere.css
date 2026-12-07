@@ -1,0 +1,90 @@
+/* Album de vignettes : la matière. Couverture bleu nuit tramée, pages de papier blanc tramé,
+   photos collées à bord blanc, cadres de rubrique, tableaux à pointillés. */
+
+/* ---------- Écrans ---------- */
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; animation: fadein .25s ease; padding: max(16px, var(--safe-t)) max(16px, var(--safe-r)) max(16px, var(--safe-b)) max(16px, var(--safe-l)); }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
+/* La couverture de l'album. */
+.couverture { background-color: var(--nuit); color: var(--blanc); background-image: var(--trame-claire), linear-gradient(155deg, #1b4488 0%, var(--nuit) 42%, var(--nuit-2) 100%); background-size: 12px 12px, 100% 100%; }
+/* Une page de l'album. */
+.page { background-color: var(--blanc); color: var(--nuit); background-image: var(--trame); background-size: 10px 10px; }
+
+/* ---------- Photo collée : une illustration peinte, bord blanc de découpe, voile bleu nuit ---------- */
+.photo { position: relative; isolation: isolate; overflow: hidden; background-color: var(--nuit); background-size: cover; background-position: center; color: var(--blanc); border: 5px solid var(--blanc); border-radius: 4px; box-shadow: 0 0 0 1px var(--decoupe), 0 3px 0 rgba(10, 31, 69, .28); }
+.photo::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(15, 43, 91, .2) 0%, rgba(15, 43, 91, .5) 55%, rgba(10, 31, 69, .86) 100%); }
+
+/* ---------- En-tête de page : retour, photo panoramique, titre ---------- */
+.entete { display: flex; flex-direction: column; gap: 10px; flex: none; margin-bottom: 14px; width: 100%; max-width: 1240px; align-self: center; }
+.entete__barre { display: flex; align-items: center; gap: 10px; }
+.entete__photo { display: flex; align-items: flex-end; height: clamp(84px, 17vh, 150px); padding: 8px 14px; background-position: center 38%; transform: rotate(-.7deg); }
+.entete__titre { text-shadow: var(--contour), 4px 4px 0 var(--rouge); }
+.entete__sous { margin: 2px 0 0; font-weight: 500; }
+.chapitre { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; height: 92px; padding: 6px 12px; background-position: center 40%; transform: rotate(-.5deg); }
+.chapitre__titre { font-size: clamp(30px, 6vw, 44px); text-shadow: var(--contour), 3px 4px 0 var(--rouge); }
+.chapitre__page { align-self: flex-start; flex: none; padding: 3px 8px 1px; background-color: var(--blanc); color: var(--nuit); font-family: var(--titre); font-size: 14px; letter-spacing: 1px; border-radius: 2px; transform: rotate(3deg); }
+
+/* ---------- Cadre de rubrique ---------- */
+.panel { position: relative; background-color: var(--blanc); color: var(--nuit); border: 2px solid var(--nuit); border-radius: 8px; padding: 14px; }
+.panel p { margin: 8px 0; }
+.col-4 > .panel + .panel, .col-8 > * + * { margin-top: 18px; }
+.feuille { width: 100%; max-width: 640px; margin: 4px auto 16px; }
+.feuille--large { max-width: 760px; }
+
+/* ---------- Tableaux : lignes séparées par des pointillés, surligneur jaune pour mon club ---------- */
+table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.t th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--encre-2); padding: 6px; font-weight: 700; }
+.t td { padding: 7px 6px; border-top: 1.5px dashed rgba(15, 43, 91, .28); }
+.t td.num, .t th.num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.t td.score-cell { text-align: center; white-space: nowrap; }
+.t tr.me td { background-color: var(--surligne); }
+.t tr.up td:first-child { box-shadow: inset 4px 0 var(--vert); }
+.t tr.down td:first-child { box-shadow: inset 4px 0 var(--rouge); }
+.t tr.click { cursor: pointer; }
+.club-cell { display: flex; align-items: center; gap: 8px; }
+.club-cell svg { flex: none; }
+@media (max-width: 480px) { table.t { font-size: 13px; } .t td, .t th { padding-left: 4px; padding-right: 4px; } }
+.zone { display: block; font-size: 9px; line-height: 1; } /* sous le rang : la flèche n'élargit pas la colonne */
+.zone--up { color: var(--vert); }
+.zone--down { color: var(--rouge-2); }
+.form i { display: inline-block; width: 18px; height: 18px; border-radius: 2px; margin-right: 2px; font-style: normal; font-size: 10px; text-align: center; line-height: 18px; font-weight: 700; color: var(--blanc); }
+.form .V { background-color: #0b7a43; } .form .N { background-color: #5b6b8c; } .form .D { background-color: #d7263d; }
+.ligne { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 14px; border-top: 1.5px dashed rgba(15, 43, 91, .28); }
+.ligne:first-of-type { border-top: 0; }
+
+/* ---------- Jauges ---------- */
+.bar { height: 9px; background-color: var(--papier-2); border: 1px solid rgba(15, 43, 91, .35); border-radius: 2px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background-color: var(--nuit); }
+.bar--saison { height: 12px; margin: 4px 0 8px; }
+.bar--saison > i { background-color: var(--jaune); border-right: 2px solid var(--nuit); }
+.attrs { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 8px; align-items: center; font-size: 13px; margin: 12px 0; }
+.potentiel { color: var(--rouge-2); letter-spacing: 1px; white-space: nowrap; }
+.potentiel__vide { color: var(--papier-3); }
+.niveaux { display: flex; gap: 4px; }
+.niveaux i { width: 16px; height: 20px; border: 1.5px dashed var(--encre-2); border-radius: 2px; }
+.niveaux i.on { background-color: var(--jaune); border: 1.5px solid var(--nuit); }
+
+/* ---------- Saisie ---------- */
+.etiquette { display: block; font-size: 13px; font-weight: 700; color: var(--encre-2); }
+.field { display: block; width: 100%; max-width: 360px; min-height: 48px; margin: 4px 0 16px; padding: 10px 14px; border-radius: 4px; border: 2px solid var(--nuit); background-color: var(--blanc); color: var(--nuit); font-size: 18px; font-weight: 500; }
+.field:focus { border-color: var(--rouge); outline: 3px solid var(--jaune); outline-offset: 0; }
+textarea.export { width: 100%; height: 90px; background-color: var(--papier-2); color: var(--nuit); border: 2px dashed var(--encre-2); border-radius: 4px; font: 11px monospace; padding: 8px; user-select: text; -webkit-user-select: text; }
+.opt { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1.5px dashed rgba(15, 43, 91, .28); font-weight: 500; }
+.opt:first-child { border-top: 0; padding-top: 0; }
+.opt input[type=range] { width: 160px; height: 48px; accent-color: var(--nuit); }
+
+/* ---------- Étiquettes volantes : notifications et incident de sauvegarde ---------- */
+.toasts { position: fixed; left: 50%; bottom: max(20px, var(--safe-b)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 20; pointer-events: none; width: max-content; max-width: 92vw; }
+.toast { padding: 10px 16px; border-radius: 3px; background-color: var(--blanc); color: var(--nuit); border: 1px solid var(--decoupe); border-left: 8px solid var(--nuit); font-weight: 700; box-shadow: 0 4px 0 rgba(10, 31, 69, .35); transform: rotate(-.6deg); transition: opacity .4s, transform .4s; }
+.toast--bonne { border-left-color: var(--vert); } .toast--mauvaise { border-left-color: var(--rouge); }
+.toast.out { opacity: 0; transform: translateY(10px); }
+.notice { position: sticky; top: 0; align-self: center; flex: none; margin-bottom: 12px; width: min(720px, 100%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 3px; background-color: var(--blanc); color: var(--nuit); border-left: 8px solid var(--nuit); box-shadow: 0 4px 0 rgba(10, 31, 69, .4); z-index: 5; }
+.notice--mauvaise { border-left-color: var(--rouge); }
+.notice__icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 3px; background-color: var(--nuit); color: var(--blanc); font-weight: 700; font-size: 18px; transform: rotate(-4deg); }
+.notice--mauvaise .notice__icon { background-color: var(--rouge); }
+.notice__text { flex: 1; font-size: 14px; line-height: 1.35; }
+.notice__text p { margin: 2px 0; }
+.notice .btn { flex: none; }
+.sticky-actions { position: sticky; bottom: 0; padding-top: 12px; display: flex; justify-content: center; pointer-events: none; }
+.sticky-actions > * { pointer-events: auto; }
+table.t[data-testid='standings'], table.t[data-testid='market'] { min-width: 560px; } /* sur téléphone, le tableau défile au lieu d'écraser les noms */

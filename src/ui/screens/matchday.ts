@@ -11,11 +11,12 @@ import type { App } from '../../game/app';
 import { MatchRunner } from '../../game/matchRunner';
 import type { MatchState } from '../../match/types';
 import { themeFor } from '../../render/theme';
-import { artBg, stadiumArt } from '../art';
+import { stadiumArt } from '../art';
+import { photoStyle } from '../album/page';
 import { crestSvg } from '../crest';
 import { esc, ordinal, toast } from '../dom';
 import { clubCell } from '../fmt';
-import { trophySvg } from './honours';
+import { achLine, trophySvg } from './honours';
 import { careerNext, reportFromMatch, verdictOf, type MatchReport } from '../../game/praise';
 import { nextLine, verdictHead } from '../verdict';
 
@@ -39,15 +40,15 @@ export function showIntro(app: App, hooks: MatchHooks): void {
   const away = st.clubs[f.away]!;
   const isFinalStars = f.comp === 'stars' && f.round === 3;
   app.show('intro', () => `
-    <section class="screen versus" style="${artBg(stadiumArt(home.division < 0 ? 0 : home.division, isFinalStars), 0.35)}">
-      <div class="chip chip--jaune" style="font-family:var(--titre);font-size:18px;letter-spacing:2px">${esc(compTitle(st, f))}</div>
-      <div class="versus__row">
-        <div class="versus__team">${crestSvg(home.crest, 130, home.name)}<div class="n">${esc(home.name)}</div></div>
+    <section class="screen couverture versus">
+      <div class="chip chip--billet">${esc(compTitle(st, f))}</div>
+      <div class="versus__row versus__row--affiche photo" style="${photoStyle(stadiumArt(home.division < 0 ? 0 : home.division, isFinalStars))}">
+        <div class="versus__team"><span class="ecu">${crestSvg(home.crest, 110, home.name)}</span><div class="n">${esc(home.name)}</div></div>
         <div class="versus__vs">VS</div>
-        <div class="versus__team">${crestSvg(away.crest, 130, away.name)}<div class="n">${esc(away.name)}</div></div>
+        <div class="versus__team"><span class="ecu">${crestSvg(away.crest, 110, away.name)}</span><div class="n">${esc(away.name)}</div></div>
       </div>
-      <div class="row" style="justify-content:center"><button class="btn btn--big" data-act="kickoff" data-testid="kickoff">COUP D'ENVOI</button><button class="btn btn--ghost" data-act="tab" data-tab="tactique">TACTIQUE</button></div>
-      <p class="small muted">${f.comp !== 'league' ? 'Élimination directe : but en or puis tirs au but en cas d\'égalité.' : 'Tu contrôles le joueur marqué d\'un anneau jaune.'}</p>
+      <div class="row versus__actions"><button class="btn btn--big" data-act="kickoff" data-testid="kickoff">COUP D'ENVOI</button><button class="btn btn--blanc" data-act="tab" data-tab="tactique">TACTIQUE</button></div>
+      <p class="small versus__note">${f.comp !== 'league' ? 'Élimination directe : but en or puis tirs au but en cas d\'égalité.' : 'Tu contrôles le joueur marqué d\'un anneau jaune.'}</p>
     </section>`);
   app.on('kickoff', () => startLive(app, hooks));
 }
@@ -111,7 +112,7 @@ export function simulateNext(app: App): void {
 
 function statRow(label: string, a: number, b: number, fmt = (v: number) => String(v)): string {
   const t = a + b || 1;
-  return `<div class="stat-row"><span>${fmt(a)}</span><div><div class="mid">${label}</div><div class="stat-bars"><i style="width:${(a / t) * 100}%;background:var(--jaune)"></i><i style="width:${(b / t) * 100}%;background:var(--turquoise)"></i></div></div><span style="text-align:right">${fmt(b)}</span></div>`;
+  return `<div class="stat-row"><span>${fmt(a)}</span><div><div class="mid">${label}</div><div class="stat-bars"><i class="nous" style="width:${(a / t) * 100}%"></i><i class="eux" style="width:${(b / t) * 100}%"></i></div></div><span class="eux">${fmt(b)}</span></div>`;
 }
 
 export function showResult(app: App, out: EventOutcome, s: MatchState | null): void {
@@ -147,35 +148,35 @@ export function showResult(app: App, out: EventOutcome, s: MatchState | null): v
         const A = s.stats[ia]!;
         const B = s.stats[1 - ia]!;
         const pt = A.possessionTime + B.possessionTime || 1;
-        return `<div class="panel enfile" style="--i:3;max-width:520px;width:100%;margin:0 auto;display:grid;gap:8px">
+        return `<div class="panel stats enfile" style="--i:3">
           ${statRow('Possession', Math.round((A.possessionTime / pt) * 100), Math.round((B.possessionTime / pt) * 100), (v) => `${v}%`)}
           ${statRow('Tirs', A.shots, B.shots)}${statRow('Cadrés', A.onTarget, B.onTarget)}${statRow('Passes', A.passes, B.passes)}${statRow('Tacles réussis', A.tackles, B.tackles)}${statRow('Arrêts', A.saves, B.saves)}</div>`;
       })()
     : '';
   const ach = out.newAchievements.map((id) => ACHIEVEMENTS.find((a) => a.id === id)!).filter(Boolean);
   app.show('result', () => `
-    <section class="screen versus" style="${artBg(won ? 'trophees' : 'vestiaire', 0.6)};justify-content:flex-start;padding-top:28px" data-testid="result">
-      <div class="chip chip--jaune" style="font-family:var(--titre);font-size:18px;letter-spacing:2px">${esc(out.event.label)}</div>
+    <section class="screen couverture versus versus--haut" data-testid="result">
+      <div class="chip chip--billet">${esc(out.event.label)}</div>
       ${head.title}
-      <div class="versus__row enfile" style="--i:1">
-        <div class="versus__team">${crestSvg(home.crest, 86, home.name)}<div class="n" style="font-size:24px">${esc(home.name)}</div></div>
+      <div class="versus__row photo enfile" style="--i:1;${photoStyle(won ? 'trophees' : 'vestiaire')}">
+        <div class="versus__team"><span class="ecu">${crestSvg(home.crest, 76, home.name)}</span><div class="n">${esc(home.name)}</div></div>
         <div class="score-big" data-testid="score">${f.hg} - ${f.ag}</div>
-        <div class="versus__team">${crestSvg(away.crest, 86, away.name)}<div class="n" style="font-size:24px">${esc(away.name)}</div></div>
+        <div class="versus__team"><span class="ecu">${crestSvg(away.crest, 76, away.name)}</span><div class="n">${esc(away.name)}</div></div>
       </div>
       ${f.pens ? `<div class="h3">Tirs au but : ${f.pens[0]} - ${f.pens[1]}</div>` : ''}
       ${head.line}
       <div class="scorers"><div class="r">${side(f.home)}</div><div class="l">${side(f.away)}</div></div>
       ${statsHtml}
-      <div class="row enfile" style="--i:3;justify-content:center">
+      <div class="row versus__actions enfile" style="--i:3">
         ${out.income ? `<span class="chip chip--vert">Recette : ${formatMoney(out.income)}</span>` : ''}
         <span class="chip">Salaires : −${formatMoney(out.wages)}</span>
-        ${out.progressed.length ? `<span class="chip chip--turq">Progression : ${out.progressed.map((id) => esc(st.players[id]?.last ?? '')).join(', ')}</span>` : ''}
-        ${out.injuries.length ? `<span class="chip chip--corail">Blessé : ${out.injuries.map((id) => esc(st.players[id]?.last ?? '')).join(', ')}</span>` : ''}
+        ${out.progressed.length ? `<span class="chip chip--jaune">Progression : ${out.progressed.map((id) => esc(st.players[id]?.last ?? '')).join(', ')}</span>` : ''}
+        ${out.injuries.length ? `<span class="chip chip--rouge">Blessé : ${out.injuries.map((id) => esc(st.players[id]?.last ?? '')).join(', ')}</span>` : ''}
       </div>
-      ${ach.map((a) => `<div class="ach enfile" style="--i:4;background:rgba(255,212,0,.15)"><span class="medal">★</span><div><b>Succès débloqué : ${esc(a.name)}</b><div class="small muted">${esc(a.desc)}</div></div></div>`).join('')}
+      ${ach.map((a) => achLine(`Succès débloqué : ${a.name}`, a.desc, 0, true, { cls: 'ach--neuf enfile', attrs: 'style="--i:4"' })).join('')}
       ${nextLine(5, next)}
-      ${others.length ? `<div class="panel" style="max-width:560px;width:100%"><h3 class="h3">AUTRES RÉSULTATS</h3><table class="t">${others.map((x) => `<tr><td>${clubCell(st.clubs[x.home], 18)}</td><td class="num" style="text-align:center">${x.hg} - ${x.ag}${x.pens ? '*' : ''}</td><td>${clubCell(st.clubs[x.away], 18)}</td></tr>`).join('')}</table></div>` : ''}
-      <button class="btn btn--big" data-act="to-hub" data-testid="continue-result">CONTINUER</button>
+      ${others.length ? `<div class="panel versus__autres"><h3 class="h3">AUTRES RÉSULTATS</h3><table class="t">${others.map((x) => `<tr><td>${clubCell(st.clubs[x.home], 18)}</td><td class="num score-cell">${x.hg} - ${x.ag}${x.pens ? '*' : ''}</td><td>${clubCell(st.clubs[x.away], 18)}</td></tr>`).join('')}</table></div>` : ''}
+      <button class="btn btn--big" data-act="to-hub" data-testid="continue-result">TOURNER LA PAGE</button>
     </section>`);
   if (won) app.sound.confirm();
 }
@@ -189,11 +190,13 @@ export function showSeasonEnd(app: App): void {
   const headline = r.champion ? `CHAMPION DE ${DIVISION_NAMES[before]!.toUpperCase()} !` : r.promoted ? `MONTÉE EN ${DIVISION_NAMES[me.division]!.toUpperCase()} !` : r.relegated ? 'RELÉGATION…' : `${ordinal(r.summary.position).toUpperCase()} DE ${DIVISION_NAMES[before]!.toUpperCase()}`;
   const ach = r.newAchievements.map((id) => ACHIEVEMENTS.find((a) => a.id === id)!).filter(Boolean);
   app.show('season-end', () => `
-    <section class="screen versus" style="${artBg(r.champion || r.promoted ? 'trophees' : 'bureau', 0.55)};justify-content:flex-start;padding-top:28px" data-testid="season-report">
-      <div class="chip chip--jaune" style="font-family:var(--titre);font-size:18px;letter-spacing:2px">BILAN DE LA SAISON ${r.summary.season}</div>
-      ${r.champion || r.promoted ? trophySvg(r.champion ? 'league' : 'promotion', 110) : ''}
-      <h1 class="h1" style="color:${r.relegated ? 'var(--corail)' : 'var(--jaune)'}">${headline}</h1>
-      <div class="panel" style="max-width:640px;width:100%;text-align:left">
+    <section class="screen couverture versus versus--haut" data-testid="season-report">
+      <div class="chip chip--billet">BILAN DE LA SAISON ${r.summary.season}</div>
+      <div class="photo bilan" style="${photoStyle(r.champion || r.promoted ? 'trophees' : 'bureau')}">
+        ${r.champion || r.promoted ? trophySvg(r.champion ? 'league' : 'promotion', 96) : ''}
+        <h1 class="h1 bilan__titre ${r.relegated ? 'bilan__titre--bas' : ''}">${headline}</h1>
+      </div>
+      <div class="panel bilan__feuille">
         <table class="t">
           <tr><td>Classement final</td><td class="num">${ordinal(r.summary.position)}</td></tr>
           <tr><td>${CUP_NAME}</td><td class="num">${esc(r.summary.cupRound)}</td></tr>
@@ -202,13 +205,13 @@ export function showSeasonEnd(app: App): void {
           <tr><td>Meilleur buteur de la division</td><td class="num">${esc(r.summary.topScorer)} · ${r.summary.topScorerGoals}</td></tr>
           <tr><td>Prime de classement</td><td class="num">${formatMoney(r.prize)}</td></tr>
         </table>
-        <h3 class="h3" style="margin-top:12px">OBJECTIFS DU PRÉSIDENT</h3>
-        ${r.objectives.map((o) => `<div class="row"><span class="chip ${o.done ? 'chip--vert' : 'chip--corail'}">${o.done ? 'RÉUSSI' : 'MANQUÉ'}</span>${esc(o.label)}</div>`).join('')}
+        <h3 class="h3">OBJECTIFS DU PRÉSIDENT</h3>
+        ${r.objectives.map((o) => `<div class="row"><span class="chip ${o.done ? 'chip--vert' : 'chip--rouge'}">${o.done ? '✓ RÉUSSI' : '✕ MANQUÉ'}</span>${esc(o.label)}</div>`).join('')}
         ${r.youth.length ? `<p>Centre de formation : <b>${r.youth.map(esc).join(', ')}</b> rejoignent l'effectif.</p>` : ''}
         ${r.retired.length ? `<p class="muted">Retraite : ${r.retired.map(esc).join(', ')}.</p>` : ''}
         <p class="small muted">Saison ${st.season} : ${esc(DIVISION_NAMES[me.division]!)}. Nouveaux objectifs : ${st.objectives.map((o) => esc(o.label)).join(' · ')}.</p>
       </div>
-      ${ach.map((a) => `<div class="ach" style="background:rgba(255,212,0,.15)"><span class="medal">★</span><div><b>Succès débloqué : ${esc(a.name)}</b><div class="small muted">${esc(a.desc)}</div></div></div>`).join('')}
+      ${ach.map((a) => achLine(`Succès débloqué : ${a.name}`, a.desc, 0, true, { cls: 'ach--neuf' })).join('')}
       <button class="btn btn--big" data-act="to-hub" data-testid="next-season">SAISON ${st.season} →</button>
     </section>`);
 }
